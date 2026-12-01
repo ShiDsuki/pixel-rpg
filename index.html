@@ -599,6 +599,7 @@ b,strong,h1,h2,h3,h4{font-weight:400}
 body::after{display:none}
 /* inside Telegram: use the stable webview height (excludes the client's own bars) */
 .app{height:var(--tg-viewport-stable-height,100%)}
+.kick-ov{z-index:60;background:rgba(6,5,3,.86)}
 .app{padding-top:calc(10px + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));padding-bottom:calc(12px + var(--tg-safe-area-inset-bottom,0px))}
 /* short windows (Telegram Desktop popup, small phones): tighter everything */
 @media (max-height:720px){
@@ -928,7 +929,7 @@ const LOCAL_AT = state.savedAt || 0; /* when this device last saved for real (0 
 if (!state.chat) { state.chat = state.log.filter(m => m.t === "chat"); state.log = state.log.filter(m => m.t !== "chat"); }
 function load(){ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.equip ? s : null; } catch { return null; } }
 function save(){
-  if (CLOUD.adopting) return;
+  if (CLOUD.adopting || CLOUD.kicked) return;
   state.log = state.log.slice(-60); state.chat = state.chat.slice(-60); state.savedAt = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
   cloudPush();
@@ -936,13 +937,55 @@ function save(){
 /* inside Telegram the save is also kept in Telegram's cloud (CloudStorage): it belongs to the account,
    so progress survives a cleared app cache and follows the player to the phone, the tablet and the desktop.
    Values are capped at 4096 characters, so the JSON goes up in chunks; "svmeta" = "chunks|savedAt" is written last. */
-const CLOUD = {ready:false, timer:0, adopting:false, ok:false};
+const CLOUD = {ready:false, timer:0, adopting:false, ok:false, kicked:false, poll:0};
+/* one device at a time: the device that opened the game last owns the save ("svowner" = "session|time");
+   the others notice it (on every save and every few seconds), stop saving and offer to continue there */
+const SESS_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+function cloudClaim(){
+  const cs = cloudStore(); if (!cs) return;
+  cs.setItem("svowner", SESS_ID + "|" + Date.now());
+  clearInterval(CLOUD.poll); CLOUD.poll = setInterval(() => { if (!document.hidden) cloudOwner(); }, 8000);
+}
+function cloudOwner(then){
+  const cs = cloudStore(); if (!cs || CLOUD.kicked) return;
+  cs.getItem("svowner", (err, v) => {
+    const id = String(v || "").split("|")[0];
+    if (!err && id && id !== SESS_ID) return cloudKicked();
+    then && then();
+  });
+}
+function cloudKicked(){
+  if (CLOUD.kicked) return;
+  CLOUD.kicked = true; clearInterval(CLOUD.poll); clearTimeout(CLOUD.timer);
+  endTrip(); clearTimeout(innTimer); if (SND.ctx) SND.ctx.suspend();
+  const ov = document.createElement("div");
+  ov.className = "overlay kick-ov"; ov.id = "kickOv";
+  ov.innerHTML = `<div class="frame sheet" role="alertdialog" aria-modal="true">${sheetHead("moon", esc(state.name), "Игра открыта на другом устройстве")}
+    <p>Вы продолжили путь на другом устройстве. Чтобы ничего не потерялось, здесь игра остановлена и больше не сохраняется.</p>
+    <p class="note">Нажмите «Продолжить здесь» — игра загрузит последнее сохранение из облака, а другое устройство остановится.</p>
+    <div class="row"><button class="btn primary" id="kickHere" type="button"><span>Продолжить здесь</span></button></div></div>`;
+  document.body.appendChild(ov); decorate(ov);
+  ov.querySelector("#kickHere").addEventListener("click", cloudTakeBack);
+}
+/* take the game back: fetch the newest cloud save into this device, then start over from it */
+function cloudTakeBack(){
+  const cs = cloudStore(); if (!cs) return location.reload();
+  CLOUD.adopting = true;
+  cs.getItem("svmeta", (err, meta) => {
+    const n = +String(meta || "").split("|")[0];
+    if (err || !n) return location.reload();
+    cs.getItems(Array.from({length:n}, (_, i) => "sv" + i), (e2, vals) => {
+      try { const js = Array.from({length:n}, (_, i) => vals["sv" + i] || "").join(""); if (!e2 && JSON.parse(js).equip) localStorage.setItem(SAVE_KEY, js); } catch (e) {}
+      location.reload();
+    });
+  });
+}
 const CLOUD_CHUNK = 1800;
 function cloudStore(){ const cs = tg && tg.CloudStorage; return cs && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? cs : null; }
 function cloudPush(now){
-  const cs = cloudStore(); if (!cs || !CLOUD.ready || CLOUD.adopting) return;
+  const cs = cloudStore(); if (!cs || !CLOUD.ready || CLOUD.adopting || CLOUD.kicked) return;
   clearTimeout(CLOUD.timer);
-  const go = () => {
+  const go = () => cloudOwner(() => {
     try {
       const js = JSON.stringify(state), parts = [];
       for (let i = 0; i < js.length; i += CLOUD_CHUNK) parts.push(js.slice(i, i + CLOUD_CHUNK));
@@ -952,30 +995,30 @@ function cloudPush(now){
         if (--left === 0 && !fail) cs.setItem("svmeta", parts.length + "|" + (state.savedAt || 0), e2 => { CLOUD.ok = !e2; });
       }));
     } catch (e) {}
-  };
+  });
   if (now) go(); else CLOUD.timer = setTimeout(go, 1200);
 }
 function cloudPull(){
   const cs = cloudStore(); if (!cs) return;
-  const done = () => { CLOUD.ready = true; cloudPush(true); };
+  const done = () => { CLOUD.ready = true; cloudClaim(); cloudPush(true); };
   cs.getItem("svmeta", (err, meta) => {
-    if (err) { CLOUD.ready = true; return; }
+    if (err) { CLOUD.ready = true; cloudClaim(); return; }
     const [n, at] = String(meta || "").split("|").map(Number);
     if (!n || !(at > LOCAL_AT)) return done();
     cs.getItems(Array.from({length:n}, (_, i) => "sv" + i), (err2, vals) => {
-      if (err2 || !vals) { CLOUD.ready = true; return; }
+      if (err2 || !vals) { CLOUD.ready = true; cloudClaim(); return; }
       let s = null; try { s = JSON.parse(Array.from({length:n}, (_, i) => vals["sv" + i] || "").join("")); } catch (e) {}
       if (!s || !s.equip) return done();
       /* the cloud copy is newer: take it. Prefer a clean reload; without localStorage swap the state in place */
       CLOUD.adopting = true; endTrip(); clearTimeout(innTimer);
       let stored = false; try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); stored = localStorage.getItem(SAVE_KEY) !== null; } catch (e) {}
       if (stored) { location.reload(); return; }
-      CLOUD.adopting = false; state = s; bgKey = ""; renderLog(); commit(); CLOUD.ready = true; CLOUD.ok = true;
+      CLOUD.adopting = false; state = s; bgKey = ""; renderLog(); commit(); CLOUD.ready = true; CLOUD.ok = true; cloudClaim();
     });
   });
 }
 /* closing the Mini App right after a move: send the save at once */
-document.addEventListener("visibilitychange", () => { if (document.hidden) cloudPush(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) cloudPush(true); else if (CLOUD.ready) cloudOwner(); });
 window.addEventListener("pagehide", () => cloudPush(true));
 
 /* ================= derived stats ================= */
@@ -1006,7 +1049,7 @@ function initTelegram(){
     cloudPull();
     /* a tablet gets the whole screen instead of a small window in the middle */
     try { if (state.fullscreen !== false && tg.requestFullscreen && tg.isVersionAtLeast("8.0") && Math.min(screen.width, screen.height) >= 700) tg.requestFullscreen(); } catch (e) {}
-    try { tg.onEvent && tg.onEvent("deactivated", () => cloudPush(true)); } catch (e) {}
+    try { tg.onEvent && (tg.onEvent("deactivated", () => cloudPush(true)), tg.onEvent("activated", () => CLOUD.ready && cloudOwner())); } catch (e) {}
     const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
     if (u && u.first_name && state.name === "Странник") { state.name = u.first_name; commit(); }
   };
