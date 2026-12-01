@@ -1180,7 +1180,7 @@ function sndAmbient(force){
     if (m === "combat") { v.dread = 1; v.drone *= .7; }
     if (m === "camp") { v.fire = 1; v.wind *= .4; }
   }
-  v.wind *= .5;
+  v.wind *= .25; /* wind trimmed twice on request: it should sit under everything else */
   { const inn = !!(s.inn && L.town && m !== "dead"), T = c.currentTime;
     SND.rainHP.frequency.setTargetAtTime(inn ? 180 : 1100, T, .3); SND.rainLP.frequency.setTargetAtTime(inn ? 700 : 6500, T, .3); }
   for (const k in v) { SND.lvl[k] = v[k]; SND.L[k].gain.setTargetAtTime(v[k] * .5, c.currentTime, force ? .3 : 1.4); }
