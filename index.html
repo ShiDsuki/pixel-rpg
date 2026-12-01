@@ -155,6 +155,7 @@ button{font:inherit;color:inherit}
 
 /* spell fx */
 .fx{position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,-50%)}
+.fx-arrow{width:24px;height:15px;background:center/100% 100% no-repeat;image-rendering:pixelated;animation:fly .15s linear forwards}
 .fx-orb{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,#fff6d0 0,#f7b04a 40%,rgba(240,90,30,0) 72%);box-shadow:0 0 18px 6px rgba(240,120,40,.6);animation:fly .38s cubic-bezier(.5,0,.9,.6) forwards}
 .fx-orb::after{content:"";position:absolute;right:50%;top:50%;width:44px;height:8px;transform:translateY(-50%);border-radius:4px;background:linear-gradient(90deg,transparent,rgba(247,160,70,.7))}
 @keyframes fly{to{left:var(--x1);top:var(--y1)}}
@@ -766,6 +767,8 @@ const icon = (n, cls = "") => `<svg class="ic ${cls}" aria-hidden="true"><use hr
 const N = (v, k = "hurt") => `<b class="n n-${k}">${v}</b>`;
 /* pixel icons from free packs — potions: "90 Free Potions" by Alex (CC BY 4.0); weapons and coin: 0x72 "DungeonTileset II" (CC0) */
 const ITEM_PX = {
+  hunting_bow:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAaCAYAAACHD21cAAAA8klEQVR42mNkIACUlJT+w9j37t1jhLGZCGnKlWNnyJVjx5BjYiACTH70E8U2ojS61Dcw5MqxoziZILi8f+V/JSWl//0Omv/7HTT/I2smaOO9e/cYJz/6ycDAwMBg/PYF3Gai/Hjv3j3GY+cfMlgZypMWOAwMDAxnhSVID1WYM5EBC7EaV3/8xnj20c//uXLsDMfecv0n2kZ0Z5OskefWQ9L8SFaSG1iNX9TkybfR+O0L4uMxlJ/rv5UcOySLffzGSP8kR5RGJSWl/1aG8gzHzj8kXiOs3IE5F70Iwanp8v6VGLmfKI24NBHlR2yFFSO5BTIACBtgKmjIDMsAAAAASUVORK5CYII=",
+  yew_bow:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAaCAYAAACHD21cAAAA3ElEQVR42mNkIACUlJT+w9j37t1jhLGZCGnKlWNnyJVjx5BjYiACTH70E8U2ojS61Dcw5MqxoziZILi8f+V/JSWl//0Omv/7HTT/E6X58v6V/5H92u+g+T+Unwu/ZmRNMBDKz4ViKxM2TbqO4Yzo4meFJXCHKi5NDAwMDMZvXxDvPGzxCvMrEyGbsIGzwhIMTKRq4rn1kPiUgw0MgEZdx3BGYkIUBr6oySNsJFUzRpzi04w3yeGzGW+Sw6cZZ5KjSraiKCPDbLq8fyVpmpCdiE0TUSkHW2HFSG6BDABr9Ixdpkf+DgAAAABJRU5ErkJggg==",
   hp_potion:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABhUlEQVR42pWTMUsCYRjH/3ecg4MKXR7eUA4t3kFqDSFEu4uDCJGTwS19gBxqaI/COcpAP0Bw0NInKIcoCzFng4TTC0pc9OBpqPc8rzupP9xyz/P7v8/zPu/DERH+I1lSCQB6RpsDAGFeEhNLliWVNGUCMSxAllTqGW2Oc1bAwOeXpxnDpJICADDY/LRgfljQ34KwDWRJJQZGxQDnNOibE9reUJEIWRAjAsSwgK3NVeQqre8WGOwGnUqELHSGAk521gAAuUoLPaPNed5B35yQu5LOUEAiZKF88YjOMGDfC2JRhYzBmIgI7DMGY99/e+VbikUVO+ZZgbsVujukRQCvpw84AIDdS3sKtkG3kKXlq5tfIH5ApkjzHViZ5gjOQLeQpaX9dTvoBIPn1yhl0gAPxOFhUORHOMPCDMSMi/wIyKQ9p8MRkT3Gkk+SU/VGE0klZU+BZ4Gj4/s/7YI7j2dvXa9piOerqDeavifH81XoNW36BlgL83aBnajXtJnF8jTw20YvkOkL4rbXk60lL48AAAAASUVORK5CYII=",
   mp_potion:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABjklEQVR42pWTP0sjURTFf7OMhbDJgmFC0u12mWGNCGKjNjZWgS12g42gpPELDFhpbQS/QCIIdsFCsLOw0yaC7K5kgx9gJ5lJApouGbgW8h6ZZPx34DXvnXPeffe8a4gIH0E27QiA5zcMAPM1koIiZ9OOlOwhqaRJNu2I5zcMY7QCJfzz73fEMG/PAaDE3ceQ7kPI2f9ptEE27YgSWqkpY9Qg6A6luOiQS4SkvpikkiYrS7MUDu+en6DE48JR5BIhzb7Jwfo8AIXDOzy/YcT2IOgOZbySZt8klwhxK7c0+1O6L2QsW/zOQEQEtfzO4MW9bfdaMpatz2IrGH9Ktd4SgF4t4Buf+bF5pFP4pEhl9+/Eh6jWW1Ktt6RXC+jVAgDa3n2Eoytoe/eUXWSmaOlDJQLY2smxulAAYPnX3qTBxVWFjZ8HEZEyvriqcHIan44hIjpGdcNruLw5J2/P6RR0D3b3b941CxM8FUfGsmXbvRa/M5DvX9cmVlyEIsKbs6BuPDsuRQYr0oO3pjFOqPAE5235wWPbLbsAAAAASUVORK5CYII=",
   rusty_sword:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAVCAYAAAB/sn/zAAAA10lEQVR42mNgQANKSkr/lZSU/qOLM6ErCtiyhiHUypgBm2K4oqJr5/4XXTv3/+/3t//LY0JRTEYx8VpqDgMugKJQa/YU4hTCTKxKzcBQyIJNd9vsGQwMDAwMq7VNCVuNbioTNhOxWY0SPB7WVvDg+fv9Le7gIdlqZA9h9TU8eBSlMTQy4oxTbOFo3FYEF/g8eRkDb24UnM3AwMBw6/kLBkaYj/GZdu/ePUaMIApdMeW/h7UVRprE8LWsnhXcarwKH186xiCrZ0VYoayeFcPjS8cIBwOuPAMAMkZZbiQG7zMAAAAASUVORK5CYII=",
@@ -789,6 +792,8 @@ const ITEMS = {
   rusty_sword:{name:"Ржавый меч", icon:"sword", tone:"steel", slot:"weapon", atk:3, vis:"sword", kind:"Оружие", desc:"Старый клинок с зазубринами. Лучше, чем ничего."},
   iron_sword:{name:"Железный меч", icon:"sword", tone:"steel", slot:"weapon", atk:6, vis:"sword", kind:"Оружие", desc:"Добротная работа деревенского кузнеца. Держит заточку."},
   bone_dagger:{name:"Костяной кинжал", icon:"dagger", tone:"bone", slot:"weapon", atk:4, crit:.12, vis:"dagger", kind:"Оружие", desc:"Лёгкий и злой. Чаще находит щели в броне."},
+  hunting_bow:{name:"Охотничий лук", icon:"sword", tone:"steel", slot:"weapon", atk:5, crit:.08, vis:"bow", two:1, kind:"Оружие · лук", desc:"Тетива из жил, стрелы с гусиным пером. Первая стрела летит раньше, чем враг успевает подойти."},
+  yew_bow:{name:"Тисовый лук", icon:"sword", tone:"steel", slot:"weapon", atk:8, crit:.12, vis:"bow", two:1, kind:"Оружие · лук", desc:"Длинный лук из старого тиса. Натянуть его может не каждый, но стрела пробивает кольчугу."},
   war_axe:{name:"Секира палача", icon:"axe", tone:"steel", slot:"weapon", atk:9, vis:"axe", kind:"Оружие", desc:"Тяжёлая. На лезвии засохло что-то тёмное."},
   wood_shield:{name:"Деревянный щит", icon:"shield", tone:"wood", slot:"shield", def:2, kind:"Щит", desc:"Обитый кожей щит. Пока он у вас в руке, в бою доступно «Защититься»."},
   tower_shield:{name:"Щит стража", icon:"shield", tone:"steel", slot:"shield", def:4, block:.1, kind:"Щит", desc:"Окованный железом щит склепной стражи. Чаще принимает удар целиком."},
@@ -840,13 +845,13 @@ const LOCS = [
    blurb:"Десяток домов у брода, таверна, лавка и доска с заданиями.",
    enter:"Десяток домов у брода, дым из труб, лай собак. Здесь можно перевести дух.",
    winterEnter:"Крыши под снегом, из труб валит густой дым. Брод замёрз, и телеги идут прямо по льду.", lore:[]},
-  {key:"fields", name:"Золотые поля", enemies:["bandit","wolf","deserter"], loot:["hp_potion","hp_potion","mp_potion","gloves","boots","bone_dagger"],
+  {key:"fields", name:"Золотые поля", enemies:["bandit","wolf","deserter"], loot:["hunting_bow","hp_potion","hp_potion","mp_potion","gloves","boots","bone_dagger"],
    weather:{clear:4, overcast:2, rain:2, storm:1, fog:1},
    blurb:"Пшеница по пояс, старая мельница и дорога к замку на холме.",
    finds:["В борозде","Под камнем у межи","В брошенной телеге","У старого пугала","В траве у дороги"],
    winterEnter:"Поля замело до самого горизонта. Из-под снега торчат чёрные стебли, а старая мельница стоит как надгробие.", enter:"Дорога уходит в поля. Пшеница по пояс, ветер гонит по ней золотые волны. Вдали, на холме, темнеет замок.",
    lore:["Пугало в поле поворачивает голову вслед за вами. Или показалось.","У дороги стоит заброшенная мельница. Крылья скрипят без ветра.","Вы находите ручей и умываетесь. Вода холодная и сладкая.","Над полем поёт жаворонок, будто никакой войны и не было.","Старый указатель: «Серый Брод — 3 версты». Кто-то дописал углём: «не возвращайся».","Колосья шуршат. Вы идёте и думаете о доме, которого не помните."]},
-  {key:"forest", name:"Гнилой лес", enemies:["bandit","wolf","witch"], loot:["hp_potion","hp_potion","mp_potion","bone_dagger","gloves","boots","iron_helm","iron_sword"],
+  {key:"forest", name:"Гнилой лес", enemies:["bandit","wolf","witch"], loot:["hunting_bow","hp_potion","hp_potion","mp_potion","bone_dagger","gloves","boots","iron_helm","iron_sword"],
    weather:{fog:3, rain:3, storm:2, clear:2, overcast:2},
    blurb:"Мёртвые деревья, туман и чужие кострища.",
    finds:["В дупле старого дерева","Под корнями","У тела павшего путника","В заросшем кострище","Под еловым лапником"],
@@ -864,13 +869,13 @@ const LOCS = [
    finds:["В нише","В разбитом саркофаге","Под алтарём","В истлевшей урне","У ног каменного стража"],
    enter:"Ступени уходят вниз, в холод. Пахнет воском и сырой землёй.",
    lore:["На стене выбиты имена. Последнее стёрто чьими-то ногтями.","Капает вода. Эхо отсчитывает шаги, хотя вы стоите на месте.","Каменный саркофаг приоткрыт. Внутри пусто.","Свечи на алтаре горят, хотя здесь давно никого нет.","За решёткой кто-то тихо скребётся."]},
-  {key:"tundra", name:"Мёрзлая тундра", enemies:["snow_wolf","frost_ghoul","frozen_knight"], loot:["hp_potion","hp_potion","mp_potion","iron_helm","chainmail","boots","ice_scroll","tower_shield"],
+  {key:"tundra", name:"Мёрзлая тундра", enemies:["snow_wolf","frost_ghoul","frozen_knight"], loot:["yew_bow","hp_potion","hp_potion","mp_potion","iron_helm","chainmail","boots","ice_scroll","tower_shield"],
    weather:{snow:4, blizzard:3, frost:2, clear:2},
    blurb:"Белая равнина, ветер и каменные пирамидки, сложенные неизвестно кем.",
    finds:["В сугробе","Под каменной пирамидкой","У вмёрзшего тела","В расщелине льда","Под старой шкурой"],
    enter:"Деревья кончаются. Дальше только белая равнина, ветер и редкие камни, сложенные кем-то в пирамиды.",
    lore:["Из сугроба торчит рука в латной перчатке. Пальцы сжимают пустоту.","Ледяная корка трещит под ногами, внизу чёрная вода.","На пирамидке выбит указатель на замок. Кто-то зачеркнул его ножом.","Ветер воет над равниной, будто зовёт по имени.","Цепочка чужих следов уходит к горизонту и обрывается посреди снега."]},
-  {key:"castle", name:"Чёрный замок", enemies:["knight","wraith","cultist"], loot:["hp_potion","mp_potion","mp_potion","war_axe","chainmail","tower_shield","blood_ring"], boss:"lord",
+  {key:"castle", name:"Чёрный замок", enemies:["knight","wraith","cultist"], loot:["yew_bow","hp_potion","mp_potion","mp_potion","war_axe","chainmail","tower_shield","blood_ring"], boss:"lord",
    weather:{bloodmoon:3, storm:3, fog:2, clear:1, overcast:1},
    blurb:"Тот самый замок с холма. Говорят, Владыка всё ещё сидит на троне.",
    finds:["В оружейной","Под гобеленом","В пустом сундуке","У разбитой статуи","В караулке"],
@@ -1038,6 +1043,7 @@ const SFX = {
     hiss({f:vary(340), f2:110, dur:.13, vol:.2, wet:L.under ? .5 : .12});
     hiss({type:"bandpass", f:vary(snow ? 2600 : 1700, .2), q:snow ? .6 : 1.4, dur:snow ? .16 : .06, vol:snow ? .07 : .035, a:.01, wet:.1});
   },
+  bow(){ tone({f:190, f2:120, type:"triangle", dur:.16, vol:.07, a:.002, wet:.1}); hiss({type:"bandpass", f:1800, f2:900, q:1.6, dur:.14, vol:.1, a:.01, wet:.1}); },
   whoosh(){ hiss({type:"bandpass", f:500, f2:2400, q:1.3, dur:.24, vol:.16, a:.09, wet:.15}); },
   hit(){
     SFX.whoosh();
@@ -1713,6 +1719,10 @@ function paintBg(){
 /* ================= hero sprite: "Tiny Characters" pack (24×24 frames, facing right as drawn), recoloured at runtime =================
    source colours → roles: hood 152,132,118 / 88,69,64; steel 135,152,177 / 87,87,114; body 36,34,42 (interior pixels = cloak, edge = outline) */
 const TC = {
+  bw_idle:{n:4, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAYCAYAAAAF6fiUAAABV0lEQVR42u2YMW6DQBBF/yKfwQeIU6V2lSplCk7BGWiTgrScgS43cCSXS+MCUbsy7izL1Mit02QtRIiyMDNEiudVGKw37PwdgQ0oiqIoiqLcImbIl+/vHi7ueLffGm0fvT+zIfI4Cq+f0wwX7hCkA5b0j+3PjGtR1AX9tABp/19PTeB788vFHDYves9LjrSk39VoTwblPrv98fEHQ4vZvMD7hwUAbOyatdHdBUj7JQJu98fHH4wpcjw12Ng1Hp+e2XekzQuk2UrczxlwX398/d4BHJozDs0ZZVUjjkL25kzlb08XZ42x/sB3fI+n5rrz3Q6KoxBlVZMekFP7uQOm+r0moKzqb6kuF3Ok2YrldW4i/6urwRkw1W9+Sffl6zDpPkxc0d1++0bYPVP5ASDpBswwXWS/8SyS9FwiNWdqf1/AHNNF9Ztb+4tA4pewtF9RFEVRFOX/8QkQyU0k4dQ6pAAAAABJRU5ErkJggg=="},
+  bw_run:{n:6, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAAAYCAYAAAAVpXQNAAABv0lEQVR42u2Xu26DQBBFZ5HL1I7SxqlSu0qVMgVfwTfQOgVp+Qa6/AGRUuLGhUVNBXRWFGrkllQggha0CzNWHvdUfunO7NlhtSYCAAAAAAAAWKFsfnx3e9+0r/MyU79tsdL9/0c/K5tw33O792FETV5mqi3KIUxyA8b6l8znXovOD5f/uX5WS4tuN2tKi0psgzkHdGxDpE4LLjdTA8pZY44jx2ZQkv3x2+eH5F38SN1u1mw5w/45snX5YRSLu+H0P+bHxL9ju4nJ/tgJenh8El2AxCb0+5cYcm43UwPKUUO3v69vibF/x7ZgWlTkey778EgO6LB/yWxONzrCKBav8fFZGztyTMWc6nMnP4xiIiLyPZfSomK9Q0htQtu/RHZaVBdzI1HjVJ9nO1Kmp8PwyW0vbxy3/5vrK+3k+55LYRQvqtHmXzK7f7Hl/Hcq5b/fr60jZdr88DLF+XRJCmrzJbN1bi5RQ3J4TPs3GaAdEQWar57zMnthkLMjokBqQMfkM/bf6NwQUcDUv7T/RQeEMmh+kiWL6OUHI5vAkT+azdi/tJ8+gUD/s/2rJZIYTyDk/9F8AAAAAAAAAAAA/Bi+APJH7eAFjoXaAAAAAElFTkSuQmCC"},
+  bw_attack:{n:10, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAAAYCAYAAADEQnB9AAADWElEQVR42u2ar28iURDHZxtUg4aQOkChSQWmSASqfwACbHOKNDnRCiqaXFDN2SKaVFxyd4omyK2paNAowDWXQ5ParbjO3vT17S773ryyNPNNVhDg897Mm1+7ACASiUQikUgkEolEIpFIJBJlXF4WN1Ut1wIAgPly5u2qY13bsMt8ZO8q/yN9lMTOZS3gUfVKAQAg2KUkdm2DS74u6F3xH/wJfOl18GXm+XEFgctHpv7PZaGyVcu1oN9th6+HozFcXd/gIThJAMrkqKSubXDJf8+G4MGfQKPZYglQyj/unECj2WJNAJd8nW8oi+MMdGtsys5xGOJqlJguVqwVTrf/arkW1CsFmC5WTroypw00eTHBuDslZb/yAi7+cDSG486JWkB3hv+RZ7wpe4+jq70uYPV9//5xKyPvgz9h4yXZUC3XArxc+MiWrUne2BE+DV8tOpvcImyTj77U+d3EzyZn22i2ICk+92wWcZEA6hrNo0NnTko6cBsb6pUC/L75/saGeqUA9UoBeqeXYBoAKlvl27AplwYp8tOyaXFX95xlPk5rtDHhuZaK+fCyjVN1KvTvH+H2zn/Hj2N7Jl32af0Mf/6ugd4nTRcroxEajbi98+Egv8/KjpsSmkeHMByNw8O3WYPyn9bPAABaG6jSrKXyKZvu3/T5RLVcC0rF/BsuvT2ifBO2rmBmnU+5pWL+TWzqmoBpDOE6UWvgA7ko9sYj9NP6ObwO8vvQ77ZZutd8OfMwkTD4XQj3Pl2s4Or6JkzefrdtXSAoP8lWvFzyTW0oFfPh2KbrVCZs/A5lJ302C3zVl+h77Ixc97pxa2wyIeY2rf60wv/68TME97ttGI7G1t1L9xCJs/siX+1cmMhcfHoAnN1d5WOwxlVnUz6yG81W4GL/tPNkmR/F/ne+/wsc9xpp4sdLMUqcA8AganSzOQDCRw04klcdhdQxGvduewC6/XMWoE/GH9DfabPMj/BN6B+uAmTjfy8BfqYmlS4BeqeXcP3tq8n8fxbxFjrofL6cXVgc7pnO6UTn8+XsolquBSY2xOw/XM8yOD8rf8Dxf4It8ll8xOF/L8Uig6j53eZ34DgjbJI3Ld/UhqzsX/jCF4lEIpFIJBKJRCKRSCQSiUQikUgkEole9QLD2uovYL7HQQAAAABJRU5ErkJggg=="},
+  bw_hit:{n:5, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAYCAYAAAAxkDmIAAABk0lEQVR42u2YMWvCQBiG34hT6ZylkEGdnJ2cHIX6D7rZvyCFDnbIUihO7nFwK7RbB0e7OJTMnZoOgpRmDq526YUjpm0uuQsJfR8QPJV73nx3fjkFCCGEEEIIIYRIWCof7rS6B/H87f3V0hkk3G7juW3HscTYdpzCHpO5q+5oqkw+GY/i8WyBg5AIcd4Lkxc3bVy0KGm5i2aui6OhQ9xr27VqW2VkroqjoTLR+vnl6PXNeqWtNZsimbto5rIdP9U/i6OZ50J20T4W9AdD1OEbLIpjMnNZjl20z+zIvMBiUQHg7PQEF+cD9AdDo4ui44AlZzeZ2bRDrr+Ko5G1PXx8RvFj7i0xWzwBACbjEfwgzHWQKKM9iw35eP+gJfNv9THhSNZf1ZHpHuwHIQDcyO0HAHptO5ZVmbm3NJrZD0Kjdfmufy6H9cfumUpDN9nvhfjy6hbe3bXybu20utPNeuWaas9pp8yimVPq45pySPXP7bBUJMn3iv4OTmvRuu67yT8GdGUu2yE2kenrIIQQQgghhJB/whdNmE1agBeD8AAAAABJRU5ErkJggg=="},
   ss_idle:{n:4, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAYCAYAAAAF6fiUAAABU0lEQVR42u2XMU7DMBiFn5EXJAYGFMTadOpERWCAoWWrgAuwAkfowgBD2VCvQE+RA7RrxZwpZENVWVgi1rA4EFBxk9pGQbxvshXr+f/fbzs2QAghhBDyHxFVBjcbrSxvx0kkaJ+5P7KKeP/i7KM/HCH7Psa0KMUEFlFn/VX9kSYJ7e33sHvcAQA83F8br56vCYR/Sn9Vf9bKBh/4HsaTKc8Zy/7Islv28elFtaZ4Tt+cJdDtHDg1yIV+kfGkmj9SF/TmusDV+Slet44AAJcnbRx2e05+WsUCf7bdGGRLf1H8ge9hNk/NCxAnkWg2WtlwFAII1TkG7GxvVJqgbgUOfM+ato345bJbQb598wRm89RKEX4qMGCnyDqD6hR/qVuQMv9WdQc2dkAxCdW1qq8zqE7xiyWr6EbzeWB6j6Z+iZewbpI4ie4snKXUJ4QQQggh5Hd5B+kq8DeHR+IiAAAAAElFTkSuQmCC"},
   ss_run:{n:6, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAAAYCAYAAAAVpXQNAAACFElEQVR42u2YP0/CQBjGn5ouJgwOBsIKTEwawEEHcCPiFzBu4kcwJA52qAOJ4SvI5jeoCSOs/FmdxM0QWFwa1zrQwtEUaLn3IoT3N7VN89xz75+7XgGGYRiGYRiGYSKhRXk5k8o63vXn14e2a5NV7X8f46NHEX+4u57dN5pw/O/IBk2cQBAy+kH+KZOsWl91gW6aX11m0FyhjJPLIgDg9eWReAIWqX6YglWZcBUNQN3Am+T3IKz5fDqOdqe7k/v0Mv+5QhnVWh3VWn2r9VclWKV/6S1M7KD+cOJedfFt/yrp0EbTgthlKmh36PyLwVel709wqXimRHtT//oq4aNDDfc3FfwcXwAAqlenOC+VyYwv008mYuQF6jVAPh3HaGyT6s+bi1ZfdQNQ+NdXfbBmUlmn0bQAWO4+CCQTMZIALdPPp+MLE1JRoBRjqG4w1Q1A5X/tR7S4vFEvzV4ReSvObaWEt/c2qba/QKm9B+mrLlAKfaoFQg9xbF74TqHaXhbHmO/xo7E9mxyN9jQZvhOKQ1lEAacgZ9tXaHGB6A8ngvdprMLGP8wx3hBvRmPbdJ+Zg14Lg15LttOeABj94cT0itN9Bkp9T1OYk0mUA8M3Fpm+m0hP0wQxwgIhxseIEn8tRPDXmXiWTK6I6S9YYn3/WFL/Uf5J31xWoMT+Q8VfkxlEJrmsvx/6DMMwDMMwDMMwDMNsDX9V9abP09UDzgAAAABJRU5ErkJggg=="},
   ss_attack:{n:10, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAAAYCAYAAADEQnB9AAACTUlEQVR42u2ZoU7DUBSG/5IayASCQBYcoFCQMQMCcA3wAljgETAIEMMRXgGeYgIJdgw7tc2RZRhMMwti3KXAbXPbe89oy/+pLdm+c3bP6e25K0AIIYQQQgghhBBCCCGESOGZfnBtZf1Dve72O57LJCTd0/CbxI3iKgcpf1FrXfQ+yuL3TcXnJ0eT97f3cNY4One33/F0zZlHv3ncJmr1AC/PD7n2R723981fm4TNGk3LHdejZfT7NsWu1QNs7O8CAO5uLpzfwYruLwOSa8T+sffPmMoen1piTSLpnoZft5turS6KxZXyS+ZdVHfe/b7pTN7uvaHda6K6VHE+7yv31uril19/tst6Nmz33gCMF8eF36QYAPAajr4VRY23Kr+sR4Kf/vHv++7POs4pV7vXFKnzOO9HMTfQwms4+jd+P0k+P+vh7PgQ7ws7AIDTg01s7wVOEo9z224Qkm6T2NEYy5W5SXFickp1oen8Lt1x66bGOJe1kOwhV7Usgt9L+y9ndamCwTDUzuhpG0bnBmDtT3K78JtcXFFUPJs/PdL6s7h1Hts1SuohSbd07nnxJ56B1RfUyKaaxcWdrNvveD/9g2HoxK/cUb9yu8pfN9ZGY6giDIbhZB1r9eDXb5fyZ3HHbXi2RPsnaUPLUmep/iyK309xLrr6ettwVYAy+NdW1i81MSZxohdTlkc80v4kt9D6A0CD/ePG75k0TwwN2+dgJfcr57Xt5vCH/oblaM7+EfZ7NkFsmod++umX9xNCCCGEEEIIIYQQQgghhJB/ySf1B7CUIbGdywAAAABJRU5ErkJggg=="},
@@ -1729,7 +1739,9 @@ const TC = {
 const LOOK_HOOD = [["Пепел", "#988476"], ["Мох", "#7a8a5a"], ["Кровь", "#9a4a42"], ["Сумерки", "#6a6a9a"], ["Снег", "#c8c4c0"], ["Охра", "#b08a4a"]];
 const LOOK_CLOAK = [["Тьма", "#24222a"], ["Бордо", "#4a2028"], ["Хвоя", "#243a2c"], ["Индиго", "#262a4a"], ["Пепел", "#4a4646"]];
 const STEEL = {rusty_sword:"#9a6a4a", iron_sword:"#8798b1", bone_dagger:"#d8ccb0", war_axe:"#a0a4b0"};
-const tcSet = () => { const e = state.equip, v = e.weapon && ITEMS[e.weapon].vis; return !v ? "nw" : v !== "axe" && e.shield ? "ss" : "th"; };
+const tcSet = () => { const e = state.equip, v = e.weapon && ITEMS[e.weapon].vis; return !v ? "nw" : v === "bow" ? "bw" : v !== "axe" && e.shield ? "ss" : "th"; };
+/* bow wood per weapon: the pack draws the bow and string in one pale colour */
+const BOWC = {hunting_bow:"#c89a62", yew_bow:"#d8c09a"};
 const TC_SRC = {}; let tcCache = {}, tcCacheN = 0;
 function tcStrip(anim, lit, set){
   const key = anim === "death" ? "death" : (set || tcSet()) + "_" + anim, L = state.look || {};
@@ -1744,6 +1756,7 @@ function tcStrip(anim, lit, set){
   const im = x.getImageData(0, 0, W, 24), d = im.data, src = new Uint8ClampedArray(d);
   const sh = (h, k) => hx(h).map(v => v * k);
   const map = {"152,132,118":hx(hood), "88,69,64":sh(hood, .58), "135,152,177":hx(steel), "87,87,114":sh(steel, .64)};
+  if (key.startsWith("bw_") && BOWC[state.equip.weapon]) map["234,226,226"] = hx(BOWC[state.equip.weapon]);
   const mul = lit && SIDE.S ? SIDE.S.c("#ffffff").match(/\d+/g).map(v => v / 255) : [1, 1, 1];
   const solid = (X, Y) => X >= 0 && Y >= 0 && X < W && Y < 24 && src[(Y * W + X) * 4 + 3] === 255;
   for (let y = 0; y < 24; y++) for (let X = 0; X < W; X++) {
@@ -2293,7 +2306,7 @@ function sideFrame(now){
     if (mode === "dead") {
       const t = deathT0 ? now - deathT0 : 1e9;
       if (t < 300) { anim = "hit"; fi = Math.floor(t / 60); } else { anim = "death"; fi = Math.floor((t - 300) / 150); if (fi >= TC.death.n) alpha = 0; }
-    } else if (k === "attack") { anim = "attack"; fi = Math.floor((1 - left / HERO_ATK_MS) * 10); }
+    } else if (k === "attack") { anim = "attack"; const el = HERO_ATK_MS - left; fi = isBow() ? (el < BOW_REL ? Math.floor(el / BOW_REL * 8) : 8 + Math.floor((el - BOW_REL) / 130)) : Math.floor((1 - left / HERO_ATK_MS) * 10); }
     else if (k === "hurt") { anim = "hit"; fi = Math.floor((1 - left / 300) * 5); }
     else guard = k === "defend";
   } else if (walkFrame() >= 0) { anim = "run"; fi = Math.floor(now / 120); }
@@ -2615,6 +2628,7 @@ function figureSVG(bare){
   let weapon = "";
   if (w === "sword") weapon = `<path d="M136 182L158 276" stroke="${steel}" stroke-width="4.5" stroke-linecap="round"/><path d="M137 186L156 268" stroke="#e6e3ee" stroke-width="1" stroke-opacity=".6"/><path d="M126 178L146 186" stroke="#8a7350" stroke-width="3.5" stroke-linecap="round"/><path d="M133 168L136 180" stroke="#3a2c24" stroke-width="4" stroke-linecap="round"/><circle cx="132.5" cy="166" r="3" fill="#8a7350"/>`;
   if (w === "dagger") weapon = `<path d="M136 182L147 226" stroke="#d9ccb4" stroke-width="4" stroke-linecap="round"/><path d="M128 179L144 185" stroke="#d9ccb4" stroke-width="3" stroke-linecap="round"/><circle cx="133" cy="170" r="2.6" fill="#d9ccb4"/>`;
+  if (w === "bow") weapon = `<path d="M146 146Q182 206 146 266" fill="none" stroke="#8a5a32" stroke-width="5" stroke-linecap="round"/><path d="M146 146V266" stroke="#e6dccb" stroke-width="1.2"/>`;
   if (w === "axe") weapon = `<path d="M128 150L150 268" stroke="#5a4230" stroke-width="4" stroke-linecap="round"/><path d="M128 150c-12-6-14-22-6-32 4 9 12 12 22 11-2 10-8 18-16 21z" fill="${steel}" stroke="#d6d3e0" stroke-width=".8"/>`;
   const shield = e.shield ? (e.shield === "tower_shield"
       ? `<path d="M38 138H82V170C82 190 70 200 60 206 50 200 38 190 38 170Z" fill="#3b3844" stroke="${steel}" stroke-width="2"/><path d="M60 140V204M40 160H80" stroke="${steel}" stroke-opacity=".5"/>`
@@ -2736,7 +2750,8 @@ const CLOAK = "#7a4422", CLOAK_D = "#4e2c16", CLOAK_L = "#a2622e", CLOTH = "#2a2
 function backSVG(){
   const e = state.equip, steel = "#b4b0bc", boot = e.feet ? "#4a362a" : "#2a221c";
   const w = e.weapon && ITEMS[e.weapon].vis;
-  const weapon = w === "axe" ? `<path d="M134 168L150 258" stroke="#5a4230" stroke-width="5" stroke-linecap="round"/><path d="M146 236c10-2 16 8 14 18-8-1-14-6-14-18z" fill="${steel}"/>`
+  const weapon = w === "bow" ? `<path d="M110 92Q150 130 128 190" fill="none" stroke="#8a5a32" stroke-width="5" stroke-linecap="round"/><path d="M110 92L128 190" stroke="#e6dccb" stroke-width="1.2"/>`
+    : w === "axe" ? `<path d="M134 168L150 258" stroke="#5a4230" stroke-width="5" stroke-linecap="round"/><path d="M146 236c10-2 16 8 14 18-8-1-14-6-14-18z" fill="${steel}"/>`
     : w ? `<path d="M136 172L${w === "dagger" ? "146 216" : "154 258"}" stroke="${steel}" stroke-width="5" stroke-linecap="round"/><path d="M127 168L144 174" stroke="#8a7350" stroke-width="4" stroke-linecap="round"/>` : "";
   const shield = e.shield ? `<path d="M82 118H118V146C118 161 109 169 100 174C91 169 82 161 82 146Z" fill="${e.shield === "tower_shield" ? "#4a4852" : "#5a3e28"}" stroke="${e.shield === "tower_shield" ? steel : "#8a6a48"}" stroke-width="3"/><circle cx="100" cy="142" r="5" fill="#8a8690"/>` : "";
   const helm = e.head === "iron_helm" ? `<path d="M80 74C80 50 120 50 120 74Z" fill="#8d8a98" stroke="#c9c6d4" stroke-width="2"/>` : "";
@@ -2891,7 +2906,13 @@ function drawWeapon(x, vis, gx, gy, s){
   x.save(); x.translate(gx, gy); x.rotate(-Math.PI / 4); x.scale(s, s); x.lineCap = "round"; x.lineJoin = "round";
   const line = (x0, y0, x1, y1, w, c) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
   const OUT = "#1a1210";
-  if (vis === "axe") {
+  if (vis === "bow") {
+    x.rotate(Math.PI / 4);
+    x.strokeStyle = OUT; x.lineWidth = 12; x.beginPath(); x.arc(-40, 0, 90, -1.05, 1.05); x.stroke();
+    x.strokeStyle = "#8a5a32"; x.lineWidth = 7; x.beginPath(); x.arc(-40, 0, 90, -1.05, 1.05); x.stroke();
+    const ex = -40 + 90 * Math.cos(1.05), ey = 90 * Math.sin(1.05);
+    x.strokeStyle = "#e6dccb"; x.lineWidth = 2; x.beginPath(); x.moveTo(ex, -ey); x.lineTo(ex, ey); x.stroke();
+  } else if (vis === "axe") {
     line(-24, 0, 128, 0, 12, OUT); line(-24, 0, 128, 0, 7, "#6a4a30");
     x.beginPath(); x.moveTo(96, -4); x.quadraticCurveTo(110, -40, 134, -36); x.quadraticCurveTo(130, -12, 136, 6); x.quadraticCurveTo(116, 4, 96, 6); x.closePath();
     x.fillStyle = "#b8b4c2"; x.strokeStyle = OUT; x.lineWidth = 4; x.fill(); x.stroke();
@@ -3122,6 +3143,15 @@ function burst(x, y, kind){
     const a = Math.random() * 6.283, d = 28 + Math.random() * 46;
     fxEl("fx-spark " + kind, x, y, {"--dx":Math.cos(a) * d + "px", "--dy":Math.sin(a) * d + "px"});
   }
+}
+/* arrows: the string is let go at BOW_REL, the arrow lands at BOW_HIT (ms after the shot begins) */
+const BOW_REL = 300, BOW_HIT = 450, ARROW_PX = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAFCAYAAAB4ka1VAAAAOklEQVR42mNUUdL6zwAFd+5dY2RAA4wMDAwMyIqQwZ171xgZVZS0/ofYymFI8ltmMsztqiTSBHxuAACdXRR1y1N+HQAAAABJRU5ErkJggg==";
+const isBow = () => !!state.equip.weapon && ITEMS[state.equip.weapon].vis === "bow";
+function fxArrow(){
+  snd("bow");
+  const [fx, fy] = foeXY(), side = $("#arena").dataset.pose === "side";
+  const el = fxEl("fx-arrow", heroX() + (side ? 7 : 4), fy + (side ? 4 : 10), {"--x1":(fx - 3) + "%", "--y1":(fy + 2) + "%"});
+  el.style.backgroundImage = `url(${ARROW_PX})`; setTimeout(() => el.remove(), BOW_HIT - BOW_REL + 30);
 }
 function fxFire(){ const [fx, fy] = foeXY(); fxEl("fx-orb", heroX() + 6, fy + 8, {"--x1":fx + "%", "--y1":fy + "%"}); setTimeout(() => burst(fx, fy, "fire"), 380); }
 function fxIce(){
@@ -3460,7 +3490,7 @@ function die(){
 }
 function weaponVerb(){
   const v = state.equip.weapon && ITEMS[state.equip.weapon].vis;
-  return {sword:"Вы рубите мечом", dagger:"Вы бьёте кинжалом", axe:"Вы обрушиваете секиру"}[v] || "Вы бьёте кулаком";
+  return {sword:"Вы рубите мечом", dagger:"Вы бьёте кинжалом", axe:"Вы обрушиваете секиру", bow:"Стрела находит цель"}[v] || "Вы бьёте кулаком";
 }
 
 /* player turn wrapper: resolve, then enemy answers after a beat */
@@ -3470,7 +3500,7 @@ function playerTurn(fn){
   commit();
   if (state.mode !== "combat") return;
   /* the killing blow: let the swing land before the foe falls */
-  if (state.enemy.hp <= 0) { busy = true; $("#actions").classList.add("busy"); setTimeout(() => { busy = false; $("#actions").classList.remove("busy"); win(); commit(); }, 380); return; }
+  if (state.enemy.hp <= 0) { busy = true; $("#actions").classList.add("busy"); setTimeout(() => { busy = false; $("#actions").classList.remove("busy"); win(); commit(); }, isBow() ? BOW_HIT + 120 : 380); return; }
   busy = true; $("#actions").classList.add("busy");
   setTimeout(() => {
     enemyTurn();
@@ -3483,7 +3513,7 @@ function playerTurn(fn){
 const CAMP_LINES = ["Вы собираете хворост и высекаете искру. Огонь занимается не сразу, но занимается.", "Вы натягиваете плащ между двух веток и разводите маленький костёр.", "Котелок, кусок чёрствого хлеба и огонь. Больше и не надо."];
 const REFLECT = ["Вы смотрите в огонь и пытаетесь вспомнить, откуда вышли. Помните только дорогу.", "Меч лежит рядом. Кем вы были до того, как взяли его в руки?", "Искры уходят в небо и гаснут. Вы считаете их, пока не сбиваетесь.", "Где-то ухает сова. Вы понимаете, что впервые за долгое время никуда не спешите.", "Вы чините ремень сумки и думаете о тех, кто шёл этой тропой до вас.", "В огне трещит сырая ветка. Вы ловите себя на том, что улыбаетесь."];
 const RUMORS = ["Хозяин вытирает кружку: «В полях опять видели дезертиров. Из тех, что бросили знамя под замком».", "Старик у очага бормочет, что в Пещере Шёпота шепчут имена тех, кто ещё жив.", "Девушка с лютней поёт про рыцаря, который замёрз в тундре, дожидаясь приказа.", "Караванщик клянётся, что видел, как над Чёрным замком луна налилась кровью.", "Кто-то за дальним столом говорит: странники не ищут дорогу — дорога ищет их."];
-const SHOP = {hp_potion:15, mp_potion:15, wood_shield:25, boots:40, iron_helm:45, ice_scroll:60};
+const SHOP = {hp_potion:15, mp_potion:15, wood_shield:25, boots:40, iron_helm:45, hunting_bow:55, ice_scroll:60};
 function sellPrice(id){
   const it = ITEMS[id];
   if (SHOP[id]) return Math.max(2, Math.round(SHOP[id] / 2));
@@ -3493,10 +3523,16 @@ const ACTIONS = {
   attack(){ playerTurn(() => {
     const e = state.enemy, a = atk();
     let dmg = Math.max(1, rnd(Math.round(a * .8), Math.round(a * 1.2)) - Math.floor(e.def / 2));
-    const isCrit = chance(crit());
+    const isCrit = chance(crit()), bow = isBow();
     if (isCrit) dmg = Math.round(dmg * 1.8);
-    say("deal", isCrit ? `Сокрушительный удар! ${e.name} получает ${N(dmg, "deal")} урона.` : `${weaponVerb()} — ${e.name} получает ${N(dmg, "deal")} урона.`);
-    haptic("hit"); anim($("#hero"), "lunge"); heroStrike(); hurtEnemy(dmg, isCrit); snd(isCrit ? "crit" : "hit");
+    /* the first arrow flies before the foe closes in */
+    const first = bow && !e.shot; if (bow) e.shot = true;
+    if (first) dmg = Math.round(dmg * 1.5);
+    say("deal", first ? `Вы стреляете, пока ${e.name} ещё далеко${isCrit ? " — точно в цель!" : "."} ${N(dmg, "deal")} урона.`
+      : isCrit ? `${bow ? "Меткий выстрел" : "Сокрушительный удар"}! ${e.name} получает ${N(dmg, "deal")} урона.` : `${weaponVerb()} — ${e.name} получает ${N(dmg, "deal")} урона.`);
+    haptic("hit"); heroStrike();
+    if (bow) { setTimeout(fxArrow, BOW_REL); hurtEnemy(dmg, isCrit, BOW_HIT); setTimeout(() => snd(isCrit ? "crit" : "hit"), BOW_HIT); }
+    else { anim($("#hero"), "lunge"); hurtEnemy(dmg, isCrit); snd(isCrit ? "crit" : "hit"); }
   }); },
   defend(){ playerTurn(() => { state.defending = true; snd("guard"); say("deal", "Вы поднимаете щит и ждёте удара."); }); },
   flee(){
@@ -3619,6 +3655,9 @@ function equip(invIdx){
   s.equip[it.slot] = x.id;
   if (prev) s.inv.splice(invIdx, 0, {id:prev, n:1});
   say("deal", `Вы надеваете ${IREF(x.id)}${prev ? ` вместо: ${IREF(prev)}` : ""}.`);
+  /* a bow needs both hands: the shield goes to the bag, and a shield puts the bow away */
+  const off = it.two && s.equip.shield ? "shield" : it.slot === "shield" && s.equip.weapon && ITEMS[s.equip.weapon].two ? "weapon" : null;
+  if (off) { const id = s.equip[off]; delete s.equip[off]; s.inv.push({id, n:1}); say("lore", off === "shield" ? `Для лука нужны обе руки — ${IREF(id)} отправляется в сумку.` : `Со щитом из лука не выстрелить — ${IREF(id)} отправляется в сумку.`); }
   if (it.slot === "shield") say("lore", "Теперь в бою можно «Защититься».");
   commit();
 }
@@ -3653,6 +3692,8 @@ function itemProps(it){
   if (it.crit) p.push(`+${Math.round(it.crit * 100)}% крит`);
   if (it.flee) p.push(`+${Math.round(it.flee * 100)}% к побегу`);
   if (it.block) p.push(`+${Math.round(it.block * 100)}% блок`);
+  if (it.vis === "bow") p.push("Первый выстрел в бою: +50% урона");
+  if (it.two) p.push("Двуручное: без щита");
   if (it.use === "heal") p.push(`+${it.power} здоровья`);
   if (it.use === "mana") p.push(`+${it.power} маны`);
   if (it.use === "learn") p.push(`Заклинание: ${SPELLS[it.spell].name}`);
