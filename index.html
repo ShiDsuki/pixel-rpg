@@ -2057,7 +2057,7 @@ function sideBuild(S){
   SIDE.camp = state.mode === "camp";
   if (SIDE.camp) {
     const {ctx} = S, fx = Math.round(W * .58);
-    for (let i = 0; i < 2; i++) { const img = pk(S, SIDE.layers[0].imgs); ctx.drawImage(img, Math.round(W * (.02 + i * .14) + r() * 6), gy - 2 - img.height); }
+    if (SIDE.layers[0].imgs.length) for (let i = 0; i < 2; i++) { const img = pk(S, SIDE.layers[0].imgs); ctx.drawImage(img, Math.round(W * (.02 + i * .14) + r() * 6), gy - 2 - img.height); }
     const tx = Math.round(W * .82);
     ctx.fillStyle = S.c("#8a7a58"); ctx.beginPath(); ctx.moveTo(tx - 11, gy); ctx.lineTo(tx, gy - 15); ctx.lineTo(tx + 11, gy); ctx.fill();
     ctx.fillStyle = S.c("#6a5a40"); ctx.beginPath(); ctx.moveTo(tx, gy - 15); ctx.lineTo(tx + 11, gy); ctx.lineTo(tx + 4, gy); ctx.fill();
@@ -2870,8 +2870,8 @@ function renderArena(){
   const W = wx(), L = loc(), wIcon = s.weather === "clear" && s.time !== 3 ? "sun" : W.icon;
   const rest = Math.ceil(restLeft() / 60000), inn = s.inn && L.town;
   $("#plateL").innerHTML = `<span class="sub">${L.name}${inn ? " · таверна" : ""}</span><b>${esc(s.name)}</b>${L.town ? "" : `<span class="sub">глубина ${s.depth}</span>`}<button class="wx-chip" data-wx-info aria-label="Погода: ${W.name}">${icon(wIcon)}${L.under ? "" : phase().name + " · " + hhmm(gameHour()) + " · "}${W.name}</button>${rest ? `<span class="buff" title="Бонус за отдых в таверне">${icon("star")}+5% опыта · ${rest} мин</span>` : ""}`;
-  const sc = $("#sleepClock"); sc.hidden = !(inn && s.sleeping);
-  if (!sc.hidden) sc.innerHTML = `<b>${hhmm(gameHour())}</b><span>сон до 07:00</span>`;
+  const sc = $("#sleepClock"); sc.hidden = !(s.sleeping && (inn || s.mode === "camp"));
+  if (!sc.hidden) sc.innerHTML = `<b>${hhmm(gameHour())}</b><span>сон до ${hhmm(s.restTo ?? 7)}</span>`;
   if (fight) {
     const uid = e.uid || e.key;
     if (foeUid !== uid) {
@@ -3110,17 +3110,24 @@ function renderActions(){
   } else if (s.mode === "dead") {
     h += BTN("revive", "fire", "Очнуться", {cls:"wide primary"});
   } else if (s.mode === "camp") {
-    h += BTN("sleep", "moon", s.slept ? "Уже рассвело" : "Уснуть до утра", {cls:"primary", dis:!!s.slept});
-    h += BTN("reflect", "flame", "Задуматься", {dis:!!s.reflected});
-    h += BTN("breakcamp", "torch", "Свернуть лагерь и идти дальше", {cls:"wide"});
+    if (s.sleeping) {
+      h += BTN("noop", "moon", `Вы спите у костра… ${hhmm(gameHour())}`, {cls:"wide", dis:true, small:"до " + hhmm(s.restTo ?? 5)});
+      h += BTN("wake", "sun", "Проснуться", {cls:"wide"});
+    } else {
+      h += BTN("rest", "moon", "Отдохнуть…", {cls:"primary"});
+      h += BTN("reflect", "flame", "Задуматься", {dis:!!s.reflected});
+      h += BTN("breakcamp", "torch", "Свернуть лагерь и идти дальше", {cls:"wide"});
+    }
   } else if (JOURNEY) {
     const J = JOURNEY, done = (performance.now() - J.t0) / J.dur;
     h += `<div class="trip wide" style="--trip-dur:${J.dur}ms;--trip-delay:${-done * J.dur}ms">${icon("map")}<span>Дорога: ${LOCS[J.to].name}</span><b id="journeyLeft">${journeyLeft()}</b></div>`;
   } else if (s.inn && L.town) {
-    if (s.sleeping) h += BTN("noop", "moon", `Вы спите… ${hhmm(gameHour())}`, {cls:"wide", dis:true});
-    else {
-      const hrs = hoursTo7(), price = innPrice();
-      h += BTN("room", "moon", "Комната до 07:00", {cls:"wide primary", dis:s.gold < price, small:`${hrs} ч сна · ${price} зол.`});
+    if (s.sleeping) {
+      h += BTN("noop", "moon", `Вы спите… ${hhmm(gameHour())}`, {cls:"wide", dis:true, small:"до " + hhmm(s.restTo ?? 7)});
+      h += BTN("wake", "sun", "Проснуться", {cls:"wide"});
+    } else {
+      const cheap = Math.min(...REST_AT.map(r => innPrice(hoursUntil(r.h))));
+      h += BTN("room", "moon", "Снять комнату…", {cls:"wide primary", dis:s.gold < cheap, small:`от ${cheap} зол.`});
       h += BTN("rumor", "chat", "Слушать разговоры");
       h += BTN("leaveInn", "map", "На улицу");
     }
@@ -3450,19 +3457,8 @@ const ACTIONS = {
     else say("lore", "Угли от прошлого костра ещё тёплые. Отдых будет коротким.");
     commit();
   },
-  sleep(){
-    const s = state, h = Math.round(maxHp() * .6), m = Math.round(maxMp() * .6);
-    say("lore", "Вы заворачиваетесь в плащ и засыпаете под треск углей.");
-    if (chance(s.time === 3 ? .28 : .18)) {
-      s.hp = Math.min(maxHp(), s.hp + Math.round(h / 3));
-      say("warn", "Сквозь сон вы слышите хруст ветки. Кто-то вышел к вашему огню!");
-      startCombat(pick(loc().enemies)); return;
-    }
-    s.hp = Math.min(maxHp(), s.hp + h); s.mp = Math.min(maxMp(), s.mp + m); s.slept = true; snd("sleep");
-    say("heal", `Сон без снов. ${N("+" + h, "heal")} здоровья, ${N("+" + m, "mana")} маны.`);
-    advanceTime(0);
-    commit();
-  },
+  rest(){ showRest("camp"); },
+  wake(){ restWake(true); },
   reflect(){
     const s = state, m = Math.min(8, maxMp() - s.mp);
     s.reflected = true; s.mp += m;
@@ -3483,12 +3479,7 @@ const ACTIONS = {
   },
   rumor(){ say("lore", pick(RUMORS)); commit(); },
   leaveInn(){ state.inn = false; snd("door"); say("lore", "Вы толкаете тяжёлую дверь и выходите на улицу. Голоса и тепло остаются за спиной."); commit(); },
-  room(){
-    const s = state, price = innPrice(); if (s.gold < price || s.sleeping) return;
-    s.gold -= price; s.sleeping = hoursTo7(); snd("gold");
-    say("lore", `Хозяин берёт ${N(price, "gold")} золота и ведёт вас наверх по скрипучей лестнице. Вы засыпаете раньше, чем гаснет свеча.`);
-    snd("sleep"); commit(); innSleep();
-  },
+  room(){ showRest("inn"); },
 
   boss(){ startCombat(loc().boss); },
   revive(){
@@ -3629,25 +3620,71 @@ function showShop(){
   });
 }
 /* renting a room: game hours tick by one at a time until 07:00, then a rested morning */
-const hoursTo7 = () => (7 - gameHour() + 24) % 24 || 24;
-const innPrice = () => 6 + Math.ceil(hoursTo7() / 3);
+/* rest until the start of a part of the day: the hour hand moves one game hour at a time */
+const REST_AT = [
+  {h:5, name:"До рассвета", wake:"Рассвет", icon:"sun", line:"Вы просыпаетесь с первыми лучами. Небо на востоке светлеет."},
+  {h:11, name:"До полудня", wake:"Полдень", icon:"sun", line:"Вы просыпаетесь, когда солнце уже стоит высоко."},
+  {h:17, name:"До заката", wake:"Закат", icon:"moon", line:"Вы просыпаетесь, когда солнце клонится к закату и тени становятся длинными."},
+  {h:23, name:"До полуночи", wake:"Полночь", icon:"moon", line:"Вы просыпаетесь посреди ночи. Вокруг тихо, только где-то далеко ухает сова."},
+];
+const hoursUntil = h => (h - gameHour() + 24) % 24 || 24;
+const innPrice = hrs => 6 + Math.ceil(hrs / 3);
+const REST_HEAL = {inn:.15, camp:.1}; /* share of max health and mana restored per hour */
+function showRest(where){
+  const s = state, inn = where === "inn";
+  const rows = REST_AT.map(r => ({...r, hrs:hoursUntil(r.h)})).filter(r => r.hrs < 24).sort((a, b) => a.hrs - b.hrs).map(r => {
+    const price = inn ? innPrice(r.hrs) : 0, dis = inn && s.gold < price;
+    const full = Math.min(100, Math.round(REST_HEAL[where] * r.hrs * 100));
+    const note = (inn && r.hrs >= 6 ? `Полный сон: ещё 30 минут ${N("+5%", "deal")} опыта. ` : "") + (full >= 100 ? "Силы восстановятся полностью." : `Восстановится около ${full}% сил.`);
+    return `<div class="quest"><b>${icon(r.icon)}${r.name} · ${hhmm(r.h)}</b><button class="btn" data-rest="${r.h}"${dis ? " disabled" : ""}>${icon("moon")}<span>${r.hrs} ч${inn ? " · " + price + " зол." : ""}</span></button><p>${note}</p></div>`;
+  }).join("");
+  const head = inn ? sheetHead("moon", `«Сухой брод» · ${hhmm(gameHour())}`, "Комната наверху") + `<p>Хозяин спрашивает, до какого часа вас не будить. Чем дольше сон, тем дороже комната.</p>`
+    : sheetHead("tent", `${loc().name} · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>Чем дольше вы спите, тем больше сил вернёт костёр. Но ночью к огню может кто-нибудь выйти.</p>`;
+  openSheet(head + rows, [{label:"Передумать", fn:() => {}}], ev => {
+    const b = ev.target.closest("[data-rest]"); if (!b || b.disabled) return false;
+    closeSheet(); restStart(where, +b.dataset.rest); return true;
+  });
+}
+function restStart(where, h){
+  const s = state, hrs = hoursUntil(h);
+  if (s.sleeping) return;
+  if (where === "inn") {
+    const price = innPrice(hrs); if (s.gold < price) return;
+    s.gold -= price; snd("gold");
+    say("lore", `Хозяин берёт ${N(price, "gold")} золота и ведёт вас наверх по скрипучей лестнице. Вы засыпаете раньше, чем гаснет свеча.`);
+  } else say("lore", "Вы подбрасываете в огонь сучьев, заворачиваетесь в плащ и засыпаете под треск углей.");
+  s.sleeping = hrs; s.restTo = h; s.restAt = where; s.restHours = 0;
+  snd("sleep"); commit(); innSleep();
+}
+function restWake(early){
+  const s = state, at = s.restAt || "inn", hrs = s.restHours || 0, r = REST_AT.find(x => x.h === s.restTo);
+  s.sleeping = 0; s.restHours = 0; clearTimeout(innTimer);
+  if (early) say("lore", hrs ? `Вы встаёте раньше, чем собирались, проспав ${hrs} ${plural(hrs, "час", "часа", "часов")}.` : "Сон так и не пришёл. Вы садитесь у огня.");
+  else { say("title", r ? r.wake : "Утро", {icon:r ? r.icon : "sun", mood:"good"}); say("lore", r ? r.line : "Вы просыпаетесь."); }
+  if (at === "inn" && hrs >= 6) { s.restUntil = Date.now() + 30 * 60000; say("heal", `Вы выспались на настоящей кровати. Ещё 30 минут вы получаете ${N("+5%", "deal")} опыта.`); }
+  if (hrs) say("heal", s.hp >= maxHp() && s.mp >= maxMp() ? "Здоровье и мана полностью восстановлены." : `Отдых вернул силы: ${s.hp}/${maxHp()} здоровья, ${s.mp}/${maxMp()} маны.`);
+  if (at === "inn") refreshOffers();
+  snd("heal"); commit();
+}
 let innTimer = 0;
 function innSleep(){
   clearTimeout(innTimer);
   const tick = () => {
-    const s = state; if (!s.sleeping || !s.inn) return;
+    const s = state, at = s.restAt || "inn";
+    if (!s.sleeping || !(at === "inn" ? s.inn : s.mode === "camp")) return;
     if (++s.clock >= 6) advanceTime(null, true);
-    if (--s.sleeping <= 0) return innWake();
+    s.restHours = (s.restHours || 0) + 1;
+    const k = REST_HEAL[at]; s.hp = Math.min(maxHp(), s.hp + Math.ceil(maxHp() * k)); s.mp = Math.min(maxMp(), s.mp + Math.ceil(maxMp() * k));
+    /* by the fire in the wild something may come to the light */
+    if (at === "camp" && chance(s.time === 3 ? .05 : .03)) {
+      s.sleeping = 0; s.restHours = 0;
+      say("warn", "Сквозь сон вы слышите хруст ветки. Кто-то вышел к вашему огню!");
+      startCombat(pick(loc().enemies)); return;
+    }
+    if (--s.sleeping <= 0) return restWake(false);
     commit(); innTimer = setTimeout(tick, 380);
   };
   innTimer = setTimeout(tick, 700);
-}
-function innWake(){
-  const s = state; s.sleeping = 0; s.clock = Math.max(s.clock, 2);
-  s.hp = maxHp(); s.mp = maxMp(); s.restUntil = Date.now() + 30 * 60000;
-  say("title", "Утро в таверне", {icon:"sun", mood:"good"});
-  say("heal", `Вы выспались на настоящей кровати. Здоровье и мана восстановлены. Ещё 30 минут вы получаете ${N("+5%", "deal")} опыта.`);
-  snd("heal"); refreshOffers(); commit();
 }
 setInterval(() => {
   if (!state.restUntil) return;
