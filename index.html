@@ -945,6 +945,8 @@ function initTelegram(){
   s.onload = () => {
     tg = window.Telegram && window.Telegram.WebApp; if (!tg) return;
     try { tg.ready(); tg.expand(); tg.setHeaderColor("#0f0d0b"); tg.setBackgroundColor("#0f0d0b"); tg.onEvent && tg.onEvent("viewportChanged", e => { if (e && e.isStateStable) { bgKey = ""; WXFX.sig = null; renderArena(); } }); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {}
+    /* Telegram can minimise the Mini App without hiding the page: pause sound then */
+    try { tg.onEvent && (tg.onEvent("deactivated", () => SND.ctx && SND.ctx.suspend()), tg.onEvent("activated", () => sndResume())); } catch (e) {}
     const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
     if (u && u.first_name && state.name === "Странник") { state.name = u.first_name; commit(); }
   };
@@ -1288,13 +1290,25 @@ function sndTickInner(){
   SND.k = 1;
   if (loc().under && state.mode !== "dead" && mix("drip") && Math.random() < .012) { SND.k = mix("drip"); const f = vary(1300, .25); tone({f, f2:f * .55, dur:.12, vol:.05, wet:.9}); }
 }
+/* only one copy of the game plays sound: the one the player touched last silences the others
+   (an old Mini App window left in the background, a second browser tab) */
+const SND_ID = Math.random().toString(36).slice(2);
+const SND_BC = "BroadcastChannel" in window ? new BroadcastChannel("ashen-paths-audio") : null;
+if (SND_BC) SND_BC.onmessage = e => { if (e.data && e.data.claim && e.data.claim !== SND_ID && SND.ctx) SND.ctx.suspend(); };
+function sndResume(){
+  if (!SND.ctx || !sndOn() || document.hidden) return;
+  if (SND.ctx.state !== "running") SND.ctx.resume();
+  if (SND_BC) SND_BC.postMessage({claim:SND_ID});
+}
 function sndApply(){
-  if (sndOn()) { sndInit(); if (SND.ctx) { SND.ctx.resume(); SND.master.gain.setTargetAtTime(sndVol(), SND.ctx.currentTime, .05); } }
+  if (sndOn()) { sndInit(); if (SND.ctx) { sndResume(); SND.master.gain.setTargetAtTime(sndVol(), SND.ctx.currentTime, .05); } }
   else if (SND.ctx) SND.ctx.suspend();
 }
 /* browsers only allow audio after a user gesture */
-["pointerdown", "keydown"].forEach(ev => window.addEventListener(ev, () => { if (!sndOn()) return; sndInit(); if (SND.ctx && SND.ctx.state === "suspended" && !document.hidden) SND.ctx.resume(); }, {capture:true}));
-document.addEventListener("visibilitychange", () => { if (!SND.ctx) return; document.hidden ? SND.ctx.suspend() : sndOn() && SND.ctx.resume(); });
+["pointerdown", "keydown"].forEach(ev => window.addEventListener(ev, () => { if (!sndOn()) return; sndInit(); sndResume(); }, {capture:true}));
+document.addEventListener("visibilitychange", () => { if (!SND.ctx) return; document.hidden ? SND.ctx.suspend() : sndResume(); });
+window.addEventListener("pagehide", () => { if (SND.ctx) SND.ctx.suspend(); });
+
 
 /* ================= log ================= */
 function say(t, h, extra){ const m = {t, h, ...(extra || {})}; (t === "chat" ? state.chat : state.log).push(m); appendMsg(m); }
