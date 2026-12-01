@@ -455,7 +455,8 @@ h4+.quest{border-top:0}
 .stage .send{width:40px;height:40px}
 .where .ic{width:12px;height:12px;vertical-align:-1px;margin-left:6px}
 /* bottom dock: character / journal / settings */
-.dock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sheet .quest.here{opacity:.7}
 .dock-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:46px;padding:0;background:#1a1611;border:2px solid var(--px);box-shadow:inset 0 0 0 2px var(--line-faint);color:var(--ink-dim);cursor:pointer}
 .dock-btn .ic{width:20px;height:20px}
 .dock-btn:hover{color:var(--ink)}
@@ -707,6 +708,7 @@ body::after{display:none}
 
   <nav class="dock" aria-label="Меню">
     <button class="dock-btn" id="dockSheet" aria-pressed="false"><svg class="ic"><use href="#i-hood"/></svg><span>Персонаж</span></button>
+    <button class="dock-btn" id="mapBtn"><svg class="ic"><use href="#i-map"/></svg><span>Карта</span></button>
     <button class="dock-btn" id="journalBtn"><svg class="ic"><use href="#i-scroll"/></svg><span>Дневник</span></button>
     <button class="dock-btn" id="settingsBtn"><svg class="ic"><use href="#i-gear"/></svg><span>Настройки</span></button>
   </nav>
@@ -2856,12 +2858,6 @@ function renderActions(){
   const s = state, L = loc();
   let h = "";
   const hp = count("hp_potion"), mpP = count("mp_potion");
-  const calmChips = () => {
-    const c = [];
-    if (s.spells.includes("heal")) c.push(CHIP("spell:heal", "heal", "Исцеление", SPELLS.heal.cost, s.mp < SPELLS.heal.cost || s.hp >= maxHp(), spellMod("heal")));
-    if (hp) c.push(CHIP("use:hp_potion", "potion", "Зелье ×" + hp, null, s.hp >= maxHp()));
-    return c;
-  };
   if (s.mode === "combat") {
     h += BTN("attack", "swords", "Атаковать", {cls:"primary"});
     h += hasShield() ? BTN("defend", "shield", "Защититься") : BTN("use:hp_potion", "potion", "Зелье", {dis:!hp, small:"×" + hp});
@@ -2875,9 +2871,10 @@ function renderActions(){
   } else if (s.mode === "camp") {
     h += BTN("sleep", "moon", s.slept ? "Уже рассвело" : "Уснуть до утра", {cls:"primary", dis:!!s.slept});
     h += BTN("reflect", "flame", "Задуматься", {dis:!!s.reflected});
-    const c = calmChips();
-    if (c.length) h += `<div class="chips">${c.join("")}</div>`;
     h += BTN("breakcamp", "torch", "Свернуть лагерь и идти дальше", {cls:"wide"});
+  } else if (JOURNEY) {
+    const J = JOURNEY, done = (performance.now() - J.t0) / J.dur;
+    h += `<div class="trip wide" style="--trip-dur:${J.dur}ms;--trip-delay:${-done * J.dur}ms">${icon("map")}<span>Дорога: ${LOCS[J.to].name}</span><b id="journeyLeft">${journeyLeft()}</b></div>`;
   } else if (s.inn && L.town) {
     if (s.sleeping) h += BTN("noop", "moon", `Вы спите… ${hhmm(gameHour())}`, {cls:"wide", dis:true});
     else {
@@ -2885,33 +2882,23 @@ function renderActions(){
       h += BTN("room", "moon", "Комната до 07:00", {cls:"wide primary", dis:s.gold < price, small:`${hrs} ч сна · ${price} зол.`});
       h += BTN("rumor", "chat", "Слушать разговоры");
       h += BTN("leaveInn", "map", "На улицу");
-      const c = calmChips();
-      if (c.length) h += `<div class="chips">${c.join("")}</div>`;
     }
   } else if (L.town) {
     const ready = s.quests.filter(q => q.done).length;
     h += BTN("board", "scroll", "Доска заданий", {cls:"primary", small:s.offers.length ? "новых: " + s.offers.length : ready ? "награда" : ""});
     h += BTN("shop", "coins", "Лавка");
-    h += BTN("tavern", "moon", "Таверна");
-    h += BTN("depart", "map", "В путь", {cls:"primary"});
-    const c = calmChips();
-    if (c.length) h += `<div class="chips">${c.join("")}</div>`;
+    h += BTN("tavern", "moon", "Таверна", {cls:"wide"});
   } else if (TRIP) {
     const done = (performance.now() - TRIP.t0) / TRIP.dur;
     h += `<div class="trip wide" style="--trip-dur:${TRIP.dur}ms;--trip-delay:${-done * TRIP.dur}ms">${icon("torch")}<span>Вы в пути…</span><b id="tripLeft">${tripLeft()}</b></div>`;
     h += BTN("stopTrip", "tent", "Остановиться", {cls:"wide"});
-    const c = calmChips();
-    if (c.length) h += `<div class="chips">${c.join("")}</div>`;
   } else {
     h += BTN("explore", "torch", "Исследовать", {cls:"primary"});
     const campNo = L.under ? "Под землёй костёр не развести" : "";
     h += BTN("camp", "tent", "Привал", {dis:!!campNo, title:campNo});
-    const c = calmChips();
-    c.push(CHIP("toTown", "map", "В Серый Брод"));
-    h += `<div class="chips">${c.join("")}</div>`;
-    if (s.depth >= 5 && s.loc < LOCS.length - 1) h += BTN("travel", "stairs", "Путь: " + LOCS[s.loc + 1].name, {cls:"wide"});
+    if (s.depth >= 5 && s.loc < LOCS.length - 1) h += BTN("map", "map", "Открыть карту", {cls:"wide", small:"дальше: " + LOCS[s.loc + 1].name});
     else if (s.depth >= 5 && L.boss && !s.bossDone) h += BTN("boss", "skull", "Войти в тронный зал", {cls:"wide danger"});
-    else if (s.depth < 5) h += `<div class="chips" style="justify-content:center;color:var(--ink-faint);font-size:13px;min-height:0">Ещё ${5 - s.depth} ${plural(5 - s.depth, "шаг","шага","шагов")} до ${s.loc < LOCS.length - 1 ? "следующей локации" : "тронного зала"}</div>`;
+    else if (s.depth < 5) h += `<div class="chips" style="justify-content:center;color:var(--ink-faint);font-size:13px;min-height:0">Ещё ${5 - s.depth} ${plural(5 - s.depth, "шаг","шага","шагов")} до ${s.loc < LOCS.length - 1 ? (s.unlocked > s.loc ? "конца тропы" : "новой земли на карте") : "тронного зала"}</div>`;
   }
   $("#actions").innerHTML = h;
 }
@@ -3053,12 +3040,12 @@ function advanceTime(to, quiet){
   else say("wx", TIME_MSG[s.time]);
   if (WEATHER[s.weather].night && s.time !== 3) rollWeather();
 }
-function goTo(idx){
+function goTo(idx, timed){
   const s = state;
   s.loc = idx; s.depth = 0; s.mode = "explore"; s.sinceCamp = 3; s.slept = false; s.inn = false; s.sleeping = 0;
   const L = loc();
   say("sys", L.name); say("lore", L.enter);
-  advanceTime();
+  if (!timed) advanceTime();
   if (!L.weather[s.weather] || chance(.5)) rollWeather();
   if (L.town) { claimQuests(); refreshOffers(); }
   commit();
@@ -3218,8 +3205,7 @@ const ACTIONS = {
     commit();
   },
   breakcamp(){ state.mode = "explore"; say("lore", "Вы затаптываете угли, закидываете сумку на плечо и снова выходите на тропу."); commit(); },
-  travel(){ goTo(state.loc + 1); },
-  toTown(){ say("lore", "Вы поворачиваете назад. Дорога до Брода кажется короче, чем была."); goTo(0); },
+  map(){ showMap(); },
   board(){ showBoard(true); },
   shop(){ showShop(); },
   tavern(){
@@ -3236,7 +3222,7 @@ const ACTIONS = {
     say("lore", `Хозяин берёт ${N(price, "gold")} золота и ведёт вас наверх по скрипучей лестнице. Вы засыпаете раньше, чем гаснет свеча.`);
     snd("sleep"); commit(); innSleep();
   },
-  depart(){ showDepart(); },
+
   boss(){ startCombat(loc().boss); },
   revive(){
     const s = state, lost = Math.floor(s.gold * .2);
@@ -3408,13 +3394,57 @@ function showTavern(){
     {label:"Слушать разговоры", icon:"chat", fn:() => { say("lore", pick(RUMORS)); commit(); }},
     {label:"Уйти", fn:() => {}}]);
 }
-function showDepart(){
+/* travel between places takes game hours; each hour is a few real seconds of walking */
+const JOURNEY_HOUR_MS = 2500;
+let JOURNEY = null;
+const travelHours = (from, to) => Math.min(10, 2 * Math.abs(to - from));
+function startJourney(to){
   const s = state;
-  const rows = LOCS.slice(1, s.unlocked + 1).map((L, i) => `<div class="quest"><b>${L.name}</b><button class="btn" data-go="${i + 1}">${icon("map")}<span>Идти</span></button><p>${L.blurb}${s.quests.some(q => !q.done && q.loc === L.key) ? " <em>Здесь ваше задание.</em>" : ""}</p></div>`).join("");
+  if (JOURNEY || to === s.loc || s.mode === "combat" || s.mode === "dead" || s.sleeping) return;
+  endTrip();
+  const hours = travelHours(s.loc, to);
+  s.journey = {to, left:hours}; s.inn = false; s.mode = "explore";
+  say("lore", `Вы отправляетесь в путь: ${LOCS[to].name}. Дорога займёт около ${hours} ${plural(hours, "часа", "часов", "часов")}.`);
+  resumeJourney();
+}
+function resumeJourney(){
+  const J = state.journey; if (!J) return;
+  const dur = J.left * JOURNEY_HOUR_MS;
+  JOURNEY = {to:J.to, t0:performance.now(), dur};
+  const hour = () => {
+    const s = state; if (!s.journey) return;
+    if (++s.clock >= 6) advanceTime();
+    if (--s.journey.left <= 0) return arriveJourney();
+    commit(); JOURNEY.timer = setTimeout(hour, JOURNEY_HOUR_MS);
+  };
+  JOURNEY.timer = setTimeout(hour, JOURNEY_HOUR_MS);
+  JOURNEY.tick = setInterval(() => { const el = $("#journeyLeft"); if (el) el.textContent = journeyLeft(); }, 250);
+  heroWalkFor(dur);
+  commit();
+}
+const journeyLeft = () => { const h = state.journey ? state.journey.left : 0; return "ещё " + h + " ч"; };
+function arriveJourney(){
+  const to = state.journey.to;
+  clearTimeout(JOURNEY.timer); clearInterval(JOURNEY.tick); JOURNEY = null; state.journey = null;
+  WALK.until = 0; cancelAnimationFrame(WALK.raf); WALK.raf = 0; walkTick();
+  goTo(to, true);
+}
+function showMap(){
+  const s = state, here = s.loc;
+  const why = s.mode === "combat" ? "Сначала закончите бой." : s.mode === "dead" ? "Сначала нужно очнуться." : s.sleeping ? "Вы спите. Дорога подождёт до утра." : JOURNEY ? "Вы уже в пути." : "";
+  const rows = LOCS.slice(0, s.unlocked + 1).map((L, i) => {
+    const hrs = travelHours(here, i), eta = hhmm((gameHour() + hrs) % 24);
+    const quest = s.quests.some(q => !q.done && q.loc === L.key) ? " <em>Здесь ваше задание.</em>" : "";
+    const btn = i === here
+      ? `<button class="btn" disabled><span>Вы здесь</span></button>`
+      : `<button class="btn" data-go="${i}"${why ? " disabled" : ""}>${icon("map")}<span>${hrs} ч</span></button>`;
+    return `<div class="quest${i === here ? " here" : ""}"><b>${L.name}</b>${btn}<p>${i === here ? "" : `Прибытие около ${eta}. `}${L.blurb || ""}${quest}</p></div>`;
+  }).join("");
   const next = LOCS[s.unlocked + 1];
-  openSheet(sheetHead("map", "Серый Брод · у моста", "Куда ведёт дорога") + rows + (next ? `<p class="note">Дальше откроется новая земля, когда вы пройдёте 5 шагов вглубь последней из открытых.</p>` : ""), [{label:"Остаться", fn:() => {}}], ev => {
-    const b = ev.target.closest("[data-go]"); if (!b) return false;
-    closeSheet(); goTo(+b.dataset.go); return true;
+  openSheet(sheetHead("map", `${loc().name} · ${hhmm(gameHour())}`, "Карта") + (why ? `<p class="note">${why}</p>` : "") + rows +
+    (next ? `<p class="note">Новая земля откроется, когда вы пройдёте 5 шагов вглубь последней из открытых.</p>` : ""), [{label:"Закрыть", fn:() => {}}], ev => {
+    const b = ev.target.closest("[data-go]"); if (!b || b.disabled) return false;
+    closeSheet(); startJourney(+b.dataset.go); return true;
   });
 }
 function showSettings(){
@@ -3695,6 +3725,7 @@ document.querySelector(".doll").addEventListener("click", e => { const s = e.tar
 $("#dockSheet").addEventListener("click", () => { state.view = state.view === "sheet" ? "scene" : "sheet"; commit(); });
 document.querySelector(".ltabs").addEventListener("click", e => { const b = e.target.closest("[data-ltab]"); if (b) setLogTab(b.dataset.ltab); });
 $("#settingsBtn").addEventListener("click", showSettings);
+$("#mapBtn").addEventListener("click", () => { snd("click"); showMap(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
 $("#arena").addEventListener("click", e => {
   if (!e.target.closest("[data-wx-info]")) return;
@@ -3711,11 +3742,12 @@ function intro(){
   say("title", `Добро пожаловать, ${esc(state.name)}`, {icon:"moon"});
   say("lore", loc().enter);
   say("wx", WEATHER[state.weather].start);
-  say("lore", "Совет: загляните на доску заданий — Броду всегда нужны руки. Когда будете готовы, выходите «В путь». В сумке лежит щит: наденьте его во вкладке «Персонаж», и в бою появится «Защититься».");
+  say("lore", "Совет: загляните на доску заданий — Броду всегда нужны руки. Когда будете готовы, откройте «Карту» внизу и выберите дорогу. В сумке лежит щит: наденьте его во вкладке «Персонаж», и в бою появится «Защититься».");
   say("chat", "Новенький? Бери зелья в лавке, в полях шастают дезертиры.", {who:"Морвен"});
 }
 if (!state.log.length) { refreshOffers(); intro(); }
 if (state.sleeping) innSleep();
+if (state.journey) resumeJourney();
 decorate(document);
 renderLog();
 commit();
