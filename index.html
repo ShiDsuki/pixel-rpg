@@ -348,6 +348,12 @@ h4+.quest{border-top:0}
 .book.spread .pages{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .page{position:relative;overflow-y:auto;min-height:0;padding:24px 18px 18px;color:#3a2a1c;font:14px/1.5 var(--f-body);scrollbar-width:thin;scrollbar-color:#8a6a48 transparent;animation:pageIn .3s ease}
 @keyframes pageIn{from{opacity:0;transform:translateX(8px)}}
+.book.live .page{animation:none}
+.pg-old{position:absolute;z-index:2;pointer-events:none;box-shadow:0 0 0 1px rgba(70,44,20,.3)}
+.pg-old.fwd{animation:peelFwd .26s steps(6,end) forwards}
+.pg-old.back{animation:peelBack .26s steps(6,end) forwards}
+@keyframes peelFwd{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 100% 0 0)}}
+@keyframes peelBack{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
 .book.spread .page:first-child{box-shadow:inset -20px 0 24px -16px rgba(70,44,20,.6)}
 .book.spread .page+.page{box-shadow:inset 20px 0 24px -16px rgba(70,44,20,.6)}
 .ribbons{position:absolute;top:-38px;left:22px;display:flex;gap:6px;z-index:4}
@@ -995,6 +1001,11 @@ function hiss({type = "lowpass", f = 800, f2, q = .8, dur = .2, vol = .2, a = .0
 const vary = (v, k = .08) => v * (1 + (Math.random() * 2 - 1) * k);
 const SFX = {
   click(){ tone({f:vary(480), f2:300, type:"triangle", dur:.06, vol:.05, wet:.08}); },
+  page(){
+    hiss({type:"bandpass", f:vary(1400), f2:3600, q:1.2, dur:.09, vol:.05, a:.01, wet:.06});
+    hiss({type:"bandpass", f:vary(3000), f2:900, q:1.2, dur:.1, vol:.035, a:.005, t:.08, wet:.06});
+    tone({f:vary(660, .04), f2:990, type:"square", dur:.035, vol:.008, wet:0, lp:2400});
+  },
   step(){
     const L = loc(), snow = /snow|blizzard|frost/.test(state.weather) && !L.under;
     hiss({f:vary(340), f2:110, dur:.13, vol:.2, wet:L.under ? .5 : .12});
@@ -3522,10 +3533,21 @@ const jOrn = (sm) => `<div class="orn${sm ? " sm" : ""}" aria-hidden="true"></di
 const jPlace = (ic, t) => `<div class="jph">${icon(ic)}<p>${t}</p></div>`;
 
 function openBook(tab){ if (tab) BOOK.tab = tab; BOOK.sel = null; BOOK.confirm = null; renderBook(); }
-function renderBook(){
+function renderBook(turn){
   const root = $("#overlayRoot"), sp = bookWide(), t = BOOK.tab;
   const [left, right] = {quests:pageQuests, beasts:pageBeasts, map:pageMap, notes:pageNotes}[t]();
   const single = t === "notes" ? left + right : BOOK.sel != null ? `<button class="jback" data-jback>‹ Назад к списку</button>${right}` : left;
+  const book = $("#bookOv .book");
+  if (book) {
+    const pages = book.querySelector(".pages"), keep = turn ? [] : [...pages.children].map(p => p.scrollTop);
+    if (turn) bookTurn(book, pages, turn);
+    book.classList.toggle("spread", sp);
+    book.querySelectorAll(".ribbon").forEach(r => r.setAttribute("aria-selected", String(r.dataset.jtab === t)));
+    pages.innerHTML = sp ? `<section class="page">${left}</section><section class="page">${right}</section>` : `<section class="page">${single}</section>`;
+    [...pages.children].forEach((p, i) => { if (keep[i]) p.scrollTop = keep[i]; });
+    pages.querySelectorAll("canvas[data-beast]").forEach(inkPortrait);
+    return;
+  }
   root.innerHTML = `<div class="book-ov" id="bookOv"><div class="book${sp ? " spread" : ""}" role="dialog" aria-modal="true" aria-label="Дневник странника">
     <nav class="ribbons" role="tablist">${BOOK_TABS.map(([k, ic, n, c]) => `<button class="ribbon" role="tab" aria-selected="${k === t}" aria-label="${n}" title="${n}" data-jtab="${k}" style="--rb:${c}">${icon(ic)}</button>`).join("")}</nav>
     <button class="book-x" data-jclose aria-label="Закрыть дневник">×</button>
@@ -3534,12 +3556,32 @@ function renderBook(){
   </div></div>`;
   root.querySelectorAll("canvas[data-beast]").forEach(inkPortrait);
   $("#bookOv").addEventListener("click", bookClick);
+  requestAnimationFrame(() => { const b = $("#bookOv .book"); if (b) b.classList.add("live"); });
+}
+/* a page turn: a copy of the old spread lies on top and peels away in a few hard steps */
+function bookTurn(book, pages, dir){
+  snd("page");
+  book.querySelectorAll(".pg-old").forEach(x => x.remove());
+  if (reduceMotion) return;
+  const old = pages.cloneNode(true), tops = [...pages.children].map(p => p.scrollTop);
+  old.classList.add("pg-old", dir < 0 ? "back" : "fwd"); old.removeAttribute("id"); old.setAttribute("aria-hidden", "true");
+  Object.assign(old.style, {left:pages.offsetLeft + "px", top:pages.offsetTop + "px", width:pages.offsetWidth + "px", height:pages.offsetHeight + "px"});
+  book.appendChild(old);
+  [...old.children].forEach((p, i) => p.scrollTop = tops[i] || 0);
+  old.querySelectorAll("canvas[data-beast]").forEach(inkPortrait);
+  old.addEventListener("animationend", () => old.remove());
+  setTimeout(() => old.remove(), 600);
 }
 function bookClick(ev){
   const el = ev.target;
   if (el.id === "bookOv" || el.closest("[data-jclose]")) return closeSheet();
-  const tb = el.closest("[data-jtab]"); if (tb) { BOOK.tab = tb.dataset.jtab; BOOK.sel = null; BOOK.confirm = null; return renderBook(); }
-  if (el.closest("[data-jback]")) { BOOK.sel = null; return renderBook(); }
+  const tb = el.closest("[data-jtab]");
+  if (tb) {
+    if (tb.dataset.jtab === BOOK.tab) return;
+    const ks = BOOK_TABS.map(x => x[0]), dir = ks.indexOf(tb.dataset.jtab) > ks.indexOf(BOOK.tab) ? 1 : -1;
+    BOOK.tab = tb.dataset.jtab; BOOK.sel = null; BOOK.confirm = null; return renderBook(dir);
+  }
+  if (el.closest("[data-jback]")) { BOOK.sel = null; return renderBook(-1); }
   if (el.closest("[data-jdone]")) { BOOK.showDone = !BOOK.showDone; BOOK.sel = null; return renderBook(); }
   const ab = el.closest("[data-jabandon]");
   if (ab) {
@@ -3551,7 +3593,7 @@ function bookClick(ev){
     BOOK.sel = null; BOOK.confirm = null; commit(); return renderBook();
   }
   const go = el.closest("[data-jgo]"); if (go) { closeSheet(); return goTo(+go.dataset.jgo); }
-  const it = el.closest("[data-jsel]"); if (it) { BOOK.sel = it.dataset.jsel; BOOK.confirm = null; renderBook(); }
+  const it = el.closest("[data-jsel]"); if (it) { if (BOOK.sel === it.dataset.jsel) return; const flip = !bookWide() && BOOK.tab !== "notes"; BOOK.sel = it.dataset.jsel; BOOK.confirm = null; renderBook(flip ? 1 : 0); }
 }
 
 /* --- quests --- */
