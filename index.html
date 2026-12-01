@@ -1063,8 +1063,8 @@ function sndLayers(){
   const layer = (name, head, wet = .3) => { const g = c.createGain(); g.gain.value = 0; head.connect(g); sndOut(g, wet, SND.amb); L[name] = g; };
   const lfo = (hz, depth, param) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; g.gain.value = depth; o.connect(g); g.connect(param); o.start(); };
   /* wind: band-passed noise that breathes */
-  { const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 420; f.Q.value = .7; loopNoise().connect(f);
-    lfo(.07, 260, f.frequency); const sw = c.createGain(); sw.gain.value = .5; lfo(.11, .3, sw.gain); f.connect(sw); layer("wind", sw, .2); }
+  { const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 300; f.Q.value = .9; loopNoise().connect(f);
+    lfo(.07, 140, f.frequency); const sw = c.createGain(); sw.gain.value = .5; lfo(.11, .3, sw.gain); f.connect(sw); layer("wind", sw, .2); }
   /* rain */
   { const h = c.createBiquadFilter(), l = c.createBiquadFilter(); h.type = "highpass"; h.frequency.value = 1100; l.type = "lowpass"; l.frequency.value = 6500; SND.rainHP = h; SND.rainLP = l;
     loopNoise().connect(h); h.connect(l); const g = c.createGain(); g.gain.value = .35; l.connect(g); layer("rain", g, .15); }
@@ -1180,7 +1180,7 @@ function sndAmbient(force){
     if (m === "combat") { v.dread = 1; v.drone *= .7; }
     if (m === "camp") { v.fire = 1; v.wind *= .4; }
   }
-  v.wind *= .25; /* wind trimmed twice on request: it should sit under everything else */
+  v.wind *= .1; /* wind trimmed three times on request: a faint background breath, never louder than the music */
   { const inn = !!(s.inn && L.town && m !== "dead"), T = c.currentTime;
     SND.rainHP.frequency.setTargetAtTime(inn ? 180 : 1100, T, .3); SND.rainLP.frequency.setTargetAtTime(inn ? 700 : 6500, T, .3); }
   for (const k in v) { SND.lvl[k] = v[k]; SND.L[k].gain.setTargetAtTime(v[k] * .5, c.currentTime, force ? .3 : 1.4); }
