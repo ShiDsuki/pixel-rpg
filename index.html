@@ -579,6 +579,8 @@ b,strong,h1,h2,h3,h4{font-weight:400}
   .stage .say label,.stage .send{height:36px}.stage .send{width:36px}
   .say input{font-size:16px}
 }
+/* no screen-wide vignette: it greyed out the buttons at the bottom */
+body::after{display:none}
 /* inside Telegram: use the stable webview height (excludes the client's own bars) */
 .app{height:var(--tg-viewport-stable-height,100%)}
 /* short windows (Telegram Desktop popup, small phones): tighter everything */
