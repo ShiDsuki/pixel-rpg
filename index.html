@@ -316,6 +316,9 @@ img.ic.px{object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edg
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line-faint);margin-bottom:14px}
 .switch input{width:20px;height:20px;accent-color:var(--violet)}
 .switch input[type=range]{width:48%;height:auto}
+.mixrow{margin-bottom:6px;padding:6px 0;gap:8px}
+.mixrow span{flex:1;min-width:0}.mixrow small{display:block;font-size:11px;color:var(--ink-faint);line-height:1.2}
+.mixrow input[type=range]{width:38%}.mixrow b{width:3ch;text-align:right;font-weight:400;color:var(--ink-dim)}
 
 /* atmosphere */
 .flame{animation:flick 2.2s ease-in-out infinite alternate}
@@ -960,7 +963,22 @@ function haptic(kind){
 }
 
 /* ================= sound: everything synthesised with Web Audio, no files ================= */
-const SND = {ctx:null, lvl:{}, key:""};
+const SND = {ctx:null, lvl:{}, key:"", k:1};
+/* the sound mixer: every ambient layer and effect group has its own volume (Settings → Sounds one by one) */
+const MIX = [
+  ["wind", "Ветер", "шум ветра на улице, за окном таверны в метель"],
+  ["rain", "Дождь", "ливень на улице, приглушённый стук за окном"],
+  ["drone", "Низкий гул", "фоновый тон под землёй и в локациях"],
+  ["dread", "Тревога", "низкий диссонанс во время боя"],
+  ["fire", "Гул огня", "ровный шум камина и костра"],
+  ["crackle", "Треск огня", "щелчки поленьев"],
+  ["chatter", "Голоса", "неразборчивый говор в таверне"],
+  ["clink", "Звон кружек", "редкий звон в таверне"],
+  ["drip", "Капли", "капель в пещерах и склепах"],
+  ["music", "Музыка", "мелодии локаций"],
+  ["sfx", "Эффекты", "удары, шаги, кнопки, страницы"],
+];
+const mix = k => { const v = state.mix && state.mix[k]; return v == null ? 1 : v; };
 const sndOn = () => state.sound !== false;
 const sndVol = () => (state.vol ?? .6) * .45; /* master trim: synth layers sum loud */
 function sndInit(){
@@ -993,7 +1011,7 @@ function sndEnv(g, t, a, peak, dur){
 function tone({f, f2, type = "sine", dur = .3, vol = .1, a = .005, t = 0, wet = .3, lp}){
   const c = SND.ctx, T = c.currentTime + t, o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, T); if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + dur);
-  sndEnv(g, T, a, vol, dur);
+  sndEnv(g, T, a, Math.max(.00011, vol * SND.k), dur);
   let n = o; if (lp) { const fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = lp; o.connect(fl); n = fl; }
   n.connect(g); sndOut(g, wet); o.start(T); o.stop(T + dur + .05);
 }
@@ -1002,7 +1020,7 @@ function hiss({type = "lowpass", f = 800, f2, q = .8, dur = .2, vol = .2, a = .0
   const c = SND.ctx, T = c.currentTime + t, src = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
   src.buffer = SND.noise; fl.type = type; fl.Q.value = q;
   fl.frequency.setValueAtTime(f, T); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, T + dur);
-  sndEnv(g, T, a, vol, dur);
+  sndEnv(g, T, a, Math.max(.00011, vol * SND.k), dur);
   src.connect(fl); fl.connect(g); sndOut(g, wet, bus); src.start(T, Math.random() * 1.5, dur + .05);
 }
 const vary = (v, k = .08) => v * (1 + (Math.random() * 2 - 1) * k);
@@ -1074,7 +1092,8 @@ const SFX = {
 };
 function snd(k){
   const c = SND.ctx; if (!c || !sndOn() || c.state !== "running" || !SFX[k]) return;
-  try { SFX[k](); } catch (e) { console.warn("snd", k, e); }
+  SND.k = mix("sfx"); if (!SND.k) return;
+  try { SFX[k](); } catch (e) { console.warn("snd", k, e); } finally { SND.k = 1; }
 }
 /* ambience: looping layers whose levels follow the scene */
 function sndLayers(){
@@ -1182,7 +1201,7 @@ function sndTune(){
   if (!key) { SND.mus = null; return; }
   if (!SND.mus || SND.mus.key !== key) SND.mus = {key, i:0, t0:c.currentTime + (SND.mus ? 1.6 : .8)};
   const M = SND.mus, TU = TUNES[key], B = TU.beat, now = c.currentTime;
-  const k = (state.mode === "camp" ? .65 : 1) * (phase().key === "night" && !loc().under ? .8 : 1);
+  const k = mix("music") * (state.mode === "camp" ? .65 : 1) * (phase().key === "night" && !loc().under ? .8 : 1);
   for (let n = 0; n < 16; n++) {
     const e = TU.ev[M.i], T = M.t0 + e.at * B; if (T > now + .5) break;
     if (T >= now - .05) {
@@ -1206,9 +1225,10 @@ function sndAmbient(force){
   if (m === "dead") v.drone = .5;
   else if (s.inn && L.town) {
     /* indoors: the hearth, the room's voices, the weather only as a muffled hiss on the shutters */
-    v.fire = s.sleeping ? .35 : .8; v.chatter = s.sleeping ? .06 : .5;
+    /* the hearth's low rumble read as wind through the window: kept faint, the crackles carry the fire */
+    v.fire = s.sleeping ? .12 : .28; v.chatter = s.sleeping ? .04 : .38;
     /* through walls and shutters: rain becomes a low, distant patter */
-    if (W === "rain" || W === "storm") v.rain = s.sleeping ? .05 : .08; if (/blizzard|storm/.test(W)) v.wind = .1;
+    if (W === "rain" || W === "storm") v.rain = s.sleeping ? .05 : .08; if (/blizzard|storm/.test(W)) v.wind = .04;
   }
   else {
     v.drone = L.under ? 1 : s.time === 3 ? .8 : .45;
@@ -1221,14 +1241,18 @@ function sndAmbient(force){
   v.drone *= .55; /* the low hum, trimmed on request */
   { const inn = !!(s.inn && L.town && m !== "dead"), T = c.currentTime;
     SND.rainHP.frequency.setTargetAtTime(inn ? 180 : 1100, T, .3); SND.rainLP.frequency.setTargetAtTime(inn ? 700 : 6500, T, .3); }
-  for (const k in v) { SND.lvl[k] = v[k]; SND.L[k].gain.setTargetAtTime(v[k] * .5, c.currentTime, force ? .3 : 1.4); }
+  for (const k in v) { SND.lvl[k] = v[k]; SND.L[k].gain.setTargetAtTime(v[k] * .5 * mix(k), c.currentTime, force ? .3 : 1.4); }
 }
 function sndTick(){
   const c = SND.ctx; if (!c || c.state !== "running") return;
-  if (SND.lvl.fire && Math.random() < .3) hiss({type:"highpass", f:vary(2200, .4), dur:vary(.025, .5), vol:vary(.05, .7), wet:.15, bus:SND.amb});
+  try { sndTickInner(); } finally { SND.k = 1; }
+}
+function sndTickInner(){
+  if (SND.lvl.fire && mix("crackle") && Math.random() < .3) hiss({type:"highpass", f:vary(2200, .4), dur:vary(.025, .5), vol:vary(.05, .7) * mix("crackle"), wet:.15, bus:SND.amb});
   sndTune();
-  if (state.inn && !state.sleeping && Math.random() < .018) { const f = vary(2300, .25); tone({f, type:"triangle", dur:.22, vol:.03, wet:.45}); tone({f:f * 1.49, dur:.16, vol:.014, t:.05, wet:.45}); }
-  if (loc().under && state.mode !== "dead" && Math.random() < .012) { const f = vary(1300, .25); tone({f, f2:f * .55, dur:.12, vol:.05, wet:.9}); }
+  if (state.inn && !state.sleeping && mix("clink") && Math.random() < .018) { SND.k = mix("clink"); const f = vary(2300, .25); tone({f, type:"triangle", dur:.22, vol:.03, wet:.45}); tone({f:f * 1.49, dur:.16, vol:.014, t:.05, wet:.45}); }
+  SND.k = 1;
+  if (loc().under && state.mode !== "dead" && mix("drip") && Math.random() < .012) { SND.k = mix("drip"); const f = vary(1300, .25); tone({f, f2:f * .55, dur:.12, vol:.05, wet:.9}); }
 }
 function sndApply(){
   if (sndOn()) { sndInit(); if (SND.ctx) { SND.ctx.resume(); SND.master.gain.setTargetAtTime(sndVol(), SND.ctx.currentTime, .05); } }
@@ -3751,6 +3775,19 @@ function showMap(){
     closeSheet(); startJourney(+b.dataset.go); return true;
   });
 }
+function showMixer(){
+  const rows = MIX.map(([k, name, hint]) => `<label class="switch mixrow" for="mix-${k}"><span>${name}<small>${hint}</small></span><input type="range" id="mix-${k}" data-mix="${k}" min="0" max="100" step="5" value="${Math.round(mix(k) * 100)}"><b>${Math.round(mix(k) * 100)}</b></label>`).join("");
+  openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon("gear")}</div><div><div class="kind">Настройки · звук</div><h3>Звуки по отдельности</h3></div></div>
+    <p class="note">Двигайте ползунки прямо в нужном месте игры — так легко найти, какой звук мешает. 0 — выключить.</p>${rows}`,
+    [{label:"Всё на 100", fn:() => { state.mix = {}; save(); sndAmbient(true); showMixer(); return true; }}, {label:"Назад", fn:() => { setTimeout(showSettings, 0); }}]);
+  document.querySelectorAll("[data-mix]").forEach(inp => {
+    inp.addEventListener("input", e => {
+      const k = e.target.dataset.mix; state.mix = state.mix || {}; state.mix[k] = +e.target.value / 100;
+      e.target.nextElementSibling.textContent = e.target.value; sndAmbient(true);
+    });
+    inp.addEventListener("change", () => save());
+  });
+}
 function showSettings(){
   openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon("gear")}</div><div><div class="kind">${esc(state.name)} · уровень ${state.level}</div><h3>Настройки</h3></div></div>
     <label class="switch" for="pixelToggle"><span>Пиксельный герой</span><input type="checkbox" id="pixelToggle"${state.heroStyle !== "smooth" ? " checked" : ""}></label>
@@ -3758,6 +3795,7 @@ function showSettings(){
     <label class="switch" for="musicToggle"><span>Музыка</span><input type="checkbox" id="musicToggle"${state.music !== false ? " checked" : ""}></label>
     <label class="switch" for="seasonSel"><span>Время года</span><select id="seasonSel"><option value="">Как в календаре</option>${SEASONS.map(x => `<option value="${x.key}"${state.seasonPick === x.key ? " selected" : ""}>${x.name}</option>`).join("")}</select></label>
     <label class="switch" for="volRange"><span>Громкость</span><input type="range" id="volRange" min="0" max="100" step="5" value="${Math.round((state.vol ?? .6) * 100)}"></label>
+    <button class="btn wide" id="mixBtn" type="button" style="width:100%;margin-bottom:14px">${icon("gear")}<span>Звуки по отдельности…</span></button>
     <label class="switch" for="hapticsToggle"><span>Вибрация при ударах</span><input type="checkbox" id="hapticsToggle"${state.haptics ? " checked" : ""}></label>
     <p class="note">Прогресс сохраняется на этом устройстве.</p>
     <p class="note">Благодарности: значки зелий — «90 Free Potions» by Alex (CC BY 4.0); оружие и монеты — «DungeonTileset II» by 0x72 (CC0); герой — пак «Tiny Characters»; шрифт — «Pizel» by SurrealEmber (CC0).</p>`,
@@ -3768,6 +3806,7 @@ function showSettings(){
       }},
      {label:"Готово", fn:() => {}}]);
   $("#hapticsToggle").addEventListener("change", e => { state.haptics = e.target.checked; save(); });
+  $("#mixBtn").addEventListener("click", showMixer);
   $("#soundToggle").addEventListener("change", e => { state.sound = e.target.checked; sndApply(); save(); });
   $("#musicToggle").addEventListener("change", e => { state.music = e.target.checked; save(); });
   $("#seasonSel").addEventListener("change", e => { const was = season(); state.seasonPick = e.target.value || null; seasonTurn(was); commit(); });
