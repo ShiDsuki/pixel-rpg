@@ -1066,7 +1066,7 @@ function sndLayers(){
   { const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 420; f.Q.value = .7; loopNoise().connect(f);
     lfo(.07, 260, f.frequency); const sw = c.createGain(); sw.gain.value = .5; lfo(.11, .3, sw.gain); f.connect(sw); layer("wind", sw, .2); }
   /* rain */
-  { const h = c.createBiquadFilter(), l = c.createBiquadFilter(); h.type = "highpass"; h.frequency.value = 1100; l.type = "lowpass"; l.frequency.value = 6500;
+  { const h = c.createBiquadFilter(), l = c.createBiquadFilter(); h.type = "highpass"; h.frequency.value = 1100; l.type = "lowpass"; l.frequency.value = 6500; SND.rainHP = h; SND.rainLP = l;
     loopNoise().connect(h); h.connect(l); const g = c.createGain(); g.gain.value = .35; l.connect(g); layer("rain", g, .15); }
   /* low drone: a hollow fifth, very quiet */
   { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 240;
@@ -1087,28 +1087,78 @@ function sndLayers(){
     layer("chatter", g, .35); }
 }
 const NOTE = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return 440 * Math.pow(2, ("C D EF G A B".indexOf(m[1]) + (m[2] ? 1 : 0) + (+m[3] + 1) * 12 - 69) / 12); };
-/* "Сухой брод": a slow 3/4 tune in A minor, square lead over a triangle bass, one bass note per bar */
-const TUNE = (() => {
-  const mel = "A4 1 C5 .5 B4 .5 A4 1|E4 1 A4 1 B4 1|C5 1 D5 .5 C5 .5 B4 1|A4 2 G4 1|A4 1 C5 .5 B4 .5 A4 1|E5 1.5 D5 .5 C5 1|B4 1 G4 1 B4 1|A4 3|" +
-              "C5 1 E5 .5 D5 .5 C5 1|G5 1.5 F5 .5 E5 1|D5 1 F5 .5 E5 .5 D5 1|C5 1 B4 1 G4 1|A4 1 C5 .5 B4 .5 A4 1|E5 1 D5 1 C5 1|B4 1 E4 1 G#4 1|A4 3";
-  const bass = "A2 E2 F2 A2 A2 C3 G2 A2 C3 C3 D3 G2 A2 C3 E2 A2".split(" ");
+/* ================= music: a short looping tune per place =================
+   mel: "note beats" pairs, bars split by |, R = rest. bass: one root per bar.
+   bassMode: hold (one long note), oompah (root + two fifths, 3/4), arp (root-fifth-octave-fifth), pulse (root on every beat). */
+const parseMel = str => str.replace(/\|/g, " ").trim().split(/\s+/).reduce((a, t, i) => (i % 2 ? a[a.length - 1].push(+t) : a.push([t]), a), []);
+function makeTune(o){
   const ev = []; let at = 0;
-  for (const tok of mel.replace(/\|/g, " ").trim().split(/\s+/).reduce((a, t, i) => (i % 2 ? a[a.length - 1].push(+t) : a.push([t]), a), [])) { ev.push({at, f:NOTE(tok[0]), d:tok[1], lead:1}); at += tok[1]; }
-  bass.forEach((n, i) => { ev.push({at:i * 3, f:NOTE(n), d:2.6}); ev.push({at:i * 3 + 1, f:NOTE(n) * 1.5, d:.8, soft:1}); ev.push({at:i * 3 + 2, f:NOTE(n) * 1.5, d:.8, soft:1}); });
-  return {ev:ev.sort((a, b) => a.at - b.at), len:48, beat:60 / 112};
-})();
+  for (const [n, d] of parseMel(o.mel)) { if (n !== "R") ev.push({at, f:NOTE(n), d, lead:1}); at += d; }
+  const bar = o.bar, bass = o.bass.split(" ");
+  bass.forEach((n, i) => {
+    const f = NOTE(n), t = i * bar;
+    if (o.bassMode === "oompah") { ev.push({at:t, f, d:bar - .4}); for (let k = 1; k < bar; k++) ev.push({at:t + k, f:f * 1.5, d:.8, soft:1}); }
+    else if (o.bassMode === "arp") [1, 1.5, 2, 1.5].slice(0, bar).forEach((m, k) => ev.push({at:t + k, f:f * m, d:.9, soft:k > 0}));
+    else if (o.bassMode === "pulse") for (let k = 0; k < bar; k++) ev.push({at:t + k, f, d:.7, soft:k > 0});
+    else ev.push({at:t, f, d:bar * .95});
+  });
+  return {...o, ev:ev.sort((a, b) => a.at - b.at), len:Math.max(at, bass.length * bar), beat:60 / o.bpm};
+}
+const TUNES = {
+  /* «Сухой брод»: the tavern jig, A minor 3/4 */
+  inn:makeTune({bpm:112, bar:3, lead:"square", lv:.026, bv:.06, lp:2600, wet:.22, bassMode:"oompah",
+    mel:"A4 1 C5 .5 B4 .5 A4 1|E4 1 A4 1 B4 1|C5 1 D5 .5 C5 .5 B4 1|A4 2 G4 1|A4 1 C5 .5 B4 .5 A4 1|E5 1.5 D5 .5 C5 1|B4 1 G4 1 B4 1|A4 3|" +
+        "C5 1 E5 .5 D5 .5 C5 1|G5 1.5 F5 .5 E5 1|D5 1 F5 .5 E5 .5 D5 1|C5 1 B4 1 G4 1|A4 1 C5 .5 B4 .5 A4 1|E5 1 D5 1 C5 1|B4 1 E4 1 G#4 1|A4 3",
+    bass:"A2 E2 F2 A2 A2 C3 G2 A2 C3 C3 D3 G2 A2 C3 E2 A2"}),
+  /* Серый Брод: a quiet street song, D dorian, soft flute-like triangle */
+  town:makeTune({bpm:84, bar:4, lead:"triangle", lv:.05, bv:.035, wet:.3, bassMode:"hold",
+    mel:"D5 1 E5 .5 F5 .5 A5 1 G5 1|F5 1.5 E5 .5 D5 2|C5 1 D5 .5 E5 .5 F5 1 E5 1|D5 3 R 1|A4 1 D5 1 E5 1 F5 1|G5 1.5 F5 .5 E5 1 C5 1|D5 1 F5 .5 E5 .5 C5 1 A4 1|D5 4",
+    bass:"D3 D3 C3 D3 D3 C3 A2 D3"}),
+  /* Золотые поля: a pastoral waltz turning sad, E minor 3/4 */
+  fields:makeTune({bpm:96, bar:3, lead:"triangle", lv:.05, bv:.03, wet:.3, bassMode:"arp",
+    mel:"E5 2 G5 1|F#5 1 E5 1 D5 1|B4 2 D5 1|E5 3|G5 2 A5 1|B5 1 A5 1 G5 1|F#5 1 D5 1 F#5 1|E5 3",
+    bass:"E2 D3 G2 E2 C3 G2 D3 E2"}),
+  /* Гнилой лес: slow and crooked, A minor with a raised fourth */
+  forest:makeTune({bpm:70, bar:4, lead:"square", lv:.014, bv:.04, lp:1300, wet:.45, bassMode:"hold",
+    mel:"A4 2 C5 1 B4 1|A4 1 D#5 1 E5 2|R 1 C5 1 B4 1 G4 1|A4 4|E5 2 F5 1 E5 1|D#5 1 E5 1 C5 2|B4 1 A4 1 G#4 1 B4 1|A4 4",
+    bass:"A2 A2 A2 A2 F2 E2 E2 A2", gap:4}),
+  /* Пещера Шёпота: drops of sound in the dark */
+  cave:makeTune({bpm:60, bar:4, lead:"sine", lv:.05, bv:.04, stac:.5, wet:.85, bassMode:"hold",
+    mel:"E5 .5 R 1.5 B4 .5 R 1.5|G5 .5 R 1 F#5 .5 R 2|E5 .5 R .5 D5 .5 R 2.5|B4 1 R 3",
+    bass:"E2 E2 C2 B1", gap:2}),
+  /* Склеп Безымянных: a chromatic descent, E minor 3/4 */
+  crypt:makeTune({bpm:66, bar:3, lead:"triangle", lv:.05, bv:.04, wet:.7, bassMode:"hold",
+    mel:"E4 2 D#4 1|D4 2 C#4 1|C4 1 D#4 1 F#4 1|E4 3|G4 2 F#4 1|F4 2 E4 1|D#4 1 F#4 1 B3 1|E4 3",
+    bass:"E2 E2 A2 E2 E2 D2 B1 E2", gap:3}),
+  /* Мёрзлая тундра: long cold notes, D minor */
+  tundra:makeTune({bpm:72, bar:4, lead:"sine", lv:.045, bv:.035, a:.08, wet:.75, bassMode:"hold",
+    mel:"A5 3 G5 1|F5 2 E5 2|D5 3 E5 1|A4 4|F5 2 G5 1 A5 1|C6 2 A5 2|G5 2 E5 1 F5 1|D5 4",
+    bass:"D3 A#2 G2 A2 D3 F2 C3 D3", gap:4}),
+  /* Чёрный замок: an ominous march, C harmonic minor */
+  castle:makeTune({bpm:76, bar:4, lead:"square", lv:.018, bv:.05, lp:1800, wet:.5, bassMode:"pulse",
+    mel:"C5 1 D#5 1 G5 2|F5 1 D#5 1 D5 2|C5 1 D5 .5 D#5 .5 F5 1 D#5 1|D5 3 R 1|G5 1 G#5 1 G5 1 F5 1|D#5 1 D5 1 C5 2|B4 1 D5 1 F5 1 D5 1|C5 4",
+    bass:"C2 C2 G#1 G1 C2 G#1 G1 C2"}),
+};
+/* which tune fits the moment: none in a fight, in death or asleep */
+function musicKey(){
+  const s = state, L = loc();
+  if (s.music === false || s.mode === "combat" || s.mode === "dead" || s.sleeping) return null;
+  if (s.inn && L.town) return "inn";
+  return TUNES[L.key] ? L.key : null;
+}
 function sndTune(){
-  const c = SND.ctx, s = state, on = s.inn && !s.sleeping && loc().town && s.mode !== "dead";
-  if (!on) { SND.mus = null; return; }
-  if (!SND.mus) SND.mus = {i:0, t0:c.currentTime + .6};
-  const M = SND.mus, B = TUNE.beat;
-  for (let n = 0; n < 12; n++) {
-    const e = TUNE.ev[M.i], T = M.t0 + e.at * B; if (T > c.currentTime + .5) break;
-    if (T >= c.currentTime - .05) {
-      if (e.lead) tone({f:e.f, type:"square", dur:e.d * B * .92, vol:.026, a:.004, t:T - c.currentTime, wet:.22, lp:2600});
-      else tone({f:e.f / (e.soft ? 1 : 1), type:"triangle", dur:e.d * B * .9, vol:e.soft ? .02 : .06, a:.004, t:T - c.currentTime, wet:.15});
+  const c = SND.ctx, key = musicKey();
+  if (!key) { SND.mus = null; return; }
+  if (!SND.mus || SND.mus.key !== key) SND.mus = {key, i:0, t0:c.currentTime + (SND.mus ? 1.6 : .8)};
+  const M = SND.mus, TU = TUNES[key], B = TU.beat, now = c.currentTime;
+  const k = (state.mode === "camp" ? .65 : 1) * (phase().key === "night" && !loc().under ? .8 : 1);
+  for (let n = 0; n < 16; n++) {
+    const e = TU.ev[M.i], T = M.t0 + e.at * B; if (T > now + .5) break;
+    if (T >= now - .05) {
+      if (e.lead) tone({f:e.f, type:TU.lead, dur:e.d * B * (TU.stac || .92), vol:TU.lv * k, a:TU.a || .004, t:T - now, wet:TU.wet ?? .25, lp:TU.lp});
+      else tone({f:e.f, type:"triangle", dur:e.d * B * .9, vol:(e.soft ? TU.bv * .4 : TU.bv) * k, a:.004, t:T - now, wet:.15});
     }
-    if (++M.i >= TUNE.ev.length) { M.i = 0; M.t0 += TUNE.len * B + B * 3; }
+    if (++M.i >= TU.ev.length) { M.i = 0; M.t0 += (TU.len + (TU.gap ?? 3)) * B; }
   }
 }
 function sndAmbient(force){
@@ -1120,7 +1170,8 @@ function sndAmbient(force){
   else if (s.inn && L.town) {
     /* indoors: the hearth, the room's voices, the weather only as a muffled hiss on the shutters */
     v.fire = s.sleeping ? .35 : .8; v.chatter = s.sleeping ? .06 : .5;
-    if (W === "rain" || W === "storm") v.rain = .22; if (/blizzard|storm/.test(W)) v.wind = .25;
+    /* through walls and shutters: rain becomes a low, distant patter */
+    if (W === "rain" || W === "storm") v.rain = s.sleeping ? .05 : .08; if (/blizzard|storm/.test(W)) v.wind = .1;
   }
   else {
     v.drone = L.under ? 1 : s.time === 3 ? .8 : .45;
@@ -1130,6 +1181,8 @@ function sndAmbient(force){
     if (m === "camp") { v.fire = 1; v.wind *= .4; }
   }
   v.wind *= .5;
+  { const inn = !!(s.inn && L.town && m !== "dead"), T = c.currentTime;
+    SND.rainHP.frequency.setTargetAtTime(inn ? 180 : 1100, T, .3); SND.rainLP.frequency.setTargetAtTime(inn ? 700 : 6500, T, .3); }
   for (const k in v) { SND.lvl[k] = v[k]; SND.L[k].gain.setTargetAtTime(v[k] * .5, c.currentTime, force ? .3 : 1.4); }
 }
 function sndTick(){
@@ -3368,6 +3421,7 @@ function showSettings(){
   openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon("gear")}</div><div><div class="kind">${esc(state.name)} · уровень ${state.level}</div><h3>Настройки</h3></div></div>
     <label class="switch" for="pixelToggle"><span>Пиксельный герой</span><input type="checkbox" id="pixelToggle"${state.heroStyle !== "smooth" ? " checked" : ""}></label>
     <label class="switch" for="soundToggle"><span>Звук</span><input type="checkbox" id="soundToggle"${sndOn() ? " checked" : ""}></label>
+    <label class="switch" for="musicToggle"><span>Музыка</span><input type="checkbox" id="musicToggle"${state.music !== false ? " checked" : ""}></label>
     <label class="switch" for="volRange"><span>Громкость</span><input type="range" id="volRange" min="0" max="100" step="5" value="${Math.round((state.vol ?? .6) * 100)}"></label>
     <label class="switch" for="hapticsToggle"><span>Вибрация при ударах</span><input type="checkbox" id="hapticsToggle"${state.haptics ? " checked" : ""}></label>
     <p class="note">Прогресс сохраняется на этом устройстве.</p>
@@ -3380,6 +3434,7 @@ function showSettings(){
      {label:"Готово", fn:() => {}}]);
   $("#hapticsToggle").addEventListener("change", e => { state.haptics = e.target.checked; save(); });
   $("#soundToggle").addEventListener("change", e => { state.sound = e.target.checked; sndApply(); save(); });
+  $("#musicToggle").addEventListener("change", e => { state.music = e.target.checked; save(); });
   $("#volRange").addEventListener("input", e => { state.vol = +e.target.value / 100; sndApply(); });
   $("#volRange").addEventListener("change", () => { save(); snd("click"); });
   $("#pixelToggle").addEventListener("change", e => { state.heroStyle = e.target.checked ? "pixel" : "smooth"; ["#hero", "#heroBack", "#heroCamp"].forEach(q => { const h = $(q); if (h) h._key = null; }); save(); renderArena(); });
