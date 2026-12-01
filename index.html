@@ -579,6 +579,18 @@ b,strong,h1,h2,h3,h4{font-weight:400}
   .stage .say label,.stage .send{height:36px}.stage .send{width:36px}
   .say input{font-size:16px}
 }
+/* inside Telegram: use the stable webview height (excludes the client's own bars) */
+.app{height:var(--tg-viewport-stable-height,100%)}
+/* short windows (Telegram Desktop popup, small phones): tighter everything */
+@media (max-height:720px){
+  .app{gap:6px;padding-block:6px 8px}
+  .status{padding-bottom:4px}.emblem{width:40px;height:40px}
+  .top{height:clamp(160px,30vh,250px)}
+  .app.chatting .top{height:clamp(120px,18vh,180px)}
+  .stage{min-height:84px}
+  .btn{min-height:38px}.chip{min-height:32px}.trip{min-height:38px}.dock-btn{height:38px;gap:2px}.dock-btn .ic{width:16px;height:16px}
+  .divider{margin:-3px 0}
+}
 /* chat tab: the scene shrinks so more messages fit */
 .app.chatting .top{height:clamp(150px,22vh,220px)}
 .btn{min-height:44px}.chip{min-height:36px}.trip{min-height:44px}.actions{gap:6px}.dock-btn{height:42px}
@@ -912,7 +924,7 @@ function initTelegram(){
   s.src = "https://telegram.org/js/telegram-web-app.js";
   s.onload = () => {
     tg = window.Telegram && window.Telegram.WebApp; if (!tg) return;
-    try { tg.ready(); tg.expand(); tg.setHeaderColor("#0e0b12"); tg.setBackgroundColor("#0e0b12"); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {}
+    try { tg.ready(); tg.expand(); tg.setHeaderColor("#0f0d0b"); tg.setBackgroundColor("#0f0d0b"); tg.onEvent && tg.onEvent("viewportChanged", e => { if (e && e.isStateStable) { bgKey = ""; WXFX.sig = null; renderArena(); } }); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {}
     const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
     if (u && u.first_name && state.name === "Странник") { state.name = u.first_name; commit(); }
   };
