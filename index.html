@@ -2954,7 +2954,7 @@ function heroWalk(cycles = 1){
   if (!WALK.raf) WALK.raf = requestAnimationFrame(walkTick);
 }
 /* a step of exploration is a walk that takes time; the event happens on arrival */
-const TRIP_MS = 15000;
+const TRIP_MS = 5000;
 let TRIP = null;
 function startTrip(){
   if (TRIP || state.mode !== "explore") return;
