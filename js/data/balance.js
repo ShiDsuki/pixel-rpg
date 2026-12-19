@@ -24,6 +24,9 @@ const BALANCE = {
   guard:{block:.2, shield:.35, left:.5, afterHeavy:1.25}, /* share of a blow that passes; a heavy one taken on guard opens the enemy */
   armour:{base:16, perFrontier:1},
   forge:{start:1, every:4, base:25, pow:1.5},   /* one more improvement for every 4 frontiers of the record */
+  /* sleep by the fire in the wild: real milliseconds of one game hour, the chance of an attack in each, and how long the
+     hero waits for the player before he defends himself (answer: the first move, think: the next ones, turn: his own pace, late: nobody was there) */
+  camp:{hour:30000, day:.03, night:.05, answer:15000, think:30000, turn:3000, late:5000},
   practice:{range:10, wins:2} /* wins = victories with a weapon before its second technique can be bought */,
   fight:{
     style:{hit:.5, heavy:.2, rush:.15, guard:.15}, /* how often an enemy does what; its own "style" overrides */

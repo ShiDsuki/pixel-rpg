@@ -6,10 +6,18 @@ const INTENT = {
 };
 /* the advice of the moment: the words stand by the enemy's intention, the button gets a golden rim */
 const tipNow = () => X.lesson({...state, tips:pref("tips")});
+/* "take over" may be pressed while the hero's own move is being shown: it is sent as soon as that move is over */
+ACTIONS.take = () => {
+  const b = $('[data-act="take"] span'); if (b) b.textContent = "Сейчас…"; clearInterval(takeWait);
+  takeWait = setInterval(() => { if (!(WORLD.raid(state) || {}).auto) return clearInterval(takeWait); if (!busy) { clearInterval(takeWait); send({k:"take"}); } }, 60);
+};
+let takeWait = 0;
+/* attacked in his sleep: the hero waits for the player a little, then defends himself */
+const selfLeft = () => "сам через " + secs(WORLD.raid(state).next - clock());
 function intentHTML(){
-  const s = state, e = s.enemy, tip = tipNow(), [ic, t] = e.frozen ? ["snow", "Пропустит ход"] : INTENT[e.plan], own = !e.frozen && (ENEMIES[e.key].tell || {})[e.plan];
+  const s = state, n = WORLD.raid(s), e = s.enemy, tip = n && n.auto ? null : tipNow(), [ic, t] = e.frozen ? ["snow", "Пропустит ход"] : INTENT[e.plan], own = !e.frozen && (ENEMIES[e.key].tell || {})[e.plan];
   const f = s.fight, extra = [f.windup && "замах готов", !f.windup && f.next > 1 && "ваш удар усилен", !tip && X.firstStep(s) && "атакуйте", f.gust && "порыв ветра", X.hidden(s) && "в тумане"].filter(Boolean)[0];
-  return `<div class="intent ${e.frozen ? "" : e.plan}" role="status">${icon(ic)}<span>${own || t}${tip ? `<small>${tip.text}</small>` : ""}</span><em>${extra ? extra + " · " : ""}${e.far ? "далеко" : "вплотную"}</em></div>`;
+  return `<div class="intent ${e.frozen ? "" : e.plan}" role="status">${icon(ic)}<span>${own || t}${tip ? `<small>${tip.text}</small>` : ""}</span><em>${n && !n.auto ? `<i id="selfLeft">${selfLeft()}</i> · ` : extra ? extra + " · " : ""}${e.far ? "далеко" : "вплотную"}</em></div>`;
 }
 function compactHint(id, h){
   if (!h) return "Готово";
@@ -31,6 +39,8 @@ function quickTech(id, tip){
 }
 function fightHTML(){
   const s=state;
+  if((WORLD.raid(s)||{}).auto) return '<div class="signal">'+intentHTML()+'<button data-act="techs" aria-label="Подсказки приёмов">?</button></div>'+
+    '<p class="self-note">Герой защищается сам: осторожно, без зелий</p>'+BTN("take","swords","Взять управление",{cls:"wide primary"});
   const potion=(id,label)=>BTN("use:"+id,"potion",label+" ×"+count(id),{dis:!count(id)});
   const ids=X.prepared(s), tip=(tipNow()||{}).id;
   return '<div class="signal">'+intentHTML()+'<button data-act="techs" aria-label="Подсказки приёмов">?</button></div>'+

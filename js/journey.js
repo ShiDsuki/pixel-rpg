@@ -7,6 +7,17 @@ function whereLine(s = state){
   return s.record ? `рекорд: рубеж ${s.record}` : "путь ещё не начат";
 }
 
+/* --- asleep by the fire in the wild: how long is left and what the next hour brings --- */
+const mins = ms => { const n = Math.max(1, Math.ceil(ms / 1000)); return n < 60 ? n + " с" : Math.floor(n / 60) + " мин" + (n % 60 ? " " + n % 60 + " с" : ""); };
+const napping = () => state.mode === "camp" && !!state.sleeping;
+const napLeft = () => state.sleepNext - clock() + (state.sleeping - 1) * (state.sleepStep || 0);
+function napNext(){
+  const n = WORLD.nap(state, 1), hp = n.hp - state.hp, mp = n.mp - state.mp, gain = [hp > 0 && "+" + hp + " ОЗ", mp > 0 && "+" + mp + " маны"].filter(Boolean).join(", ");
+  return (gain || "Следующий час") + " через " + secs(state.sleepNext - clock());
+}
+const napHTML = () => `<div class="trip nap">${icon("moon")}<span><b id="napLeft">Сон · ещё ${mins(napLeft())}</b><small id="napNext">${napNext()}</small></span></div>`;
+function napTick(){ const a = $("#napLeft"), b = $("#napNext"); if (a) a.textContent = "Сон · ещё " + mins(napLeft()); if (b) b.textContent = napNext(); }
+
 /* --- buttons --- */
 function actHTML(){
   const s = state, a = s.act, all = P.total(s), left = P.left(s, clock());

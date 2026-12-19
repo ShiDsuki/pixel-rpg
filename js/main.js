@@ -7,7 +7,7 @@ function decorate(root){
   });
 }
 $("#actions").addEventListener("click", e => {
-  const b = e.target.closest("[data-act]"); if (!b || b.disabled || busy) return;
+  const b = e.target.closest("[data-act]"); if (!b || b.disabled || busy && b.dataset.act !== "take") return;
   const a = b.dataset.act;
   if (!/^(attack|guard|tech:)/.test(a)) snd("click");
   press(a);

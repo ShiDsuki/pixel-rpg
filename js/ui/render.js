@@ -47,7 +47,7 @@ function renderActions(){
     h += BTN("revive", "fire", "Очнуться", {cls:"wide primary"});
   } else if (s.mode === "camp") {
     if (s.sleeping) {
-      h += BTN("noop", "moon", `Вы спите у костра… ${hhmm(gameHour())}`, {cls:"wide", dis:true, small:"до " + hhmm(s.restTo ?? 5)});
+      h += napHTML();
       h += BTN("wake", "sun", "Проснуться", {cls:"wide"});
     } else {
       h += BTN("rest", "moon", "Отдохнуть", {cls:"primary"});

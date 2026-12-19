@@ -33,6 +33,8 @@ function beatClock(){
   if (busy || CLOUD.adopting || CLOUD.kicked || ONLINE && !NET.ready) return;
   if (ONLINE && NET.stash) { const x = NET.stash; NET.stash = null; return takeOver(x.state, x.rev, x.moves); }
   if (performance.now() >= LINK.hush && WORLD.due(s, now)) { LINK.hush = performance.now() + (ONLINE ? 900 : 0); return send({k:"tick"}); }
+  if (napping()) napTick();
+  if (WORLD.raid(s)) { const el = $("#selfLeft"); if (el) el.textContent = selfLeft(); }
   if (!a || P.onHold(s)) return;
   if (a.kind !== "work" && performance.now() >= WALK.until) heroWalkFor(Math.max(1, P.left(s, now)));
   const el = $("#actLeft"); if (el) el.textContent = secs(P.left(s, now));

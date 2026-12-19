@@ -70,7 +70,8 @@ function mobileNav(){
   path.classList.toggle("on", !sheet && !section);
   path.setAttribute("aria-pressed", String(!sheet && !section));
   path.querySelector("span").textContent = pathLabel();
-  $("#liveTask").hidden = !(sheet || section) || !(state.act || state.sleeping);
+  if (!sheet || state.mode !== "camp" || state.sleeping) napFrom = false;
+  $("#liveTask").hidden = !(sheet || section) || !(state.act || state.sleeping || napFrom);
   liveTask();
   sectionEdges();
 }
@@ -82,9 +83,12 @@ function sectionEdges(){
   el.style.top=Math.ceil(top.getBoundingClientRect().bottom+6)+"px";
   el.style.bottom=Math.ceil(innerHeight-$(".dock").getBoundingClientRect().top+6)+"px";
 }
+/* gone from the choice of sleep to the preparation: the same bar leads back */
+let napFrom = false;
+function napBack(on){ napFrom = on; mobileNav(); }
 function liveTask(){
   const out = $("#liveTask");
-  if (!out.hidden) out.textContent = state.sleeping ? "Сон до "+hhmm(state.restTo ?? 5)+" · К пути →" :
+  if (!out.hidden) out.textContent = napFrom ? "← К выбору сна" : napping() ? "Сон · ещё "+mins(napLeft())+" · К пути →" : state.sleeping ? "Сон до "+hhmm(state.restTo ?? 5)+" · К пути →" :
     state.act ? (state.act.kind==="road"?"Дорога":state.act.kind==="work"?"Работа":"Исследование")+" · "+secs(P.left(state,clock()))+" · К пути →" : "";
 }
 function mobileTransitions(){
@@ -141,7 +145,8 @@ function mobileLayout(){
   const btn=k=>box.querySelector('[data-act="'+k+'"]');
   const last=(...keys)=>keys.forEach(k=>{const b=btn(k); if(b)box.append(b);});
   if (s.mode!=="combat" && s.mode!=="dead"){
-    if (s.sleeping){
+    if (napping()) btn("wake")?.classList.remove("wide");
+    else if (s.sleeping){
       btn("noop")?.classList.remove("wide"); btn("wake")?.classList.remove("wide");
       if(btn("noop"))btn("noop").querySelector("span").textContent = "Сон · "+hhmm(gameHour());
     } else if (s.mode==="camp"){
@@ -223,7 +228,7 @@ function syncEnd(){
 }
 function initMobile(){
   try{document.documentElement.classList.toggle("largeType", localStorage.getItem("ux.big")==="1");}catch{}
-  $("#pathBtn").onclick=()=>{goPath();if(state.logTab==="chat")setLogTab("events");}; $("#liveTask").onclick=goPath;
+  $("#pathBtn").onclick=()=>{goPath();if(state.logTab==="chat")setLogTab("events");}; $("#liveTask").onclick=()=>{ const back=napFrom; goPath(); if(back) showRest("camp"); };
   $("#heroTabs").onclick=e=>{const b=e.target.closest("[data-hero]"); if(b && !busy)openHero(b.dataset.hero);};
   $("#leaveChat").addEventListener("pointerdown",e=>e.preventDefault());
   $("#leaveChat").onclick=()=>{ $("#sayInput").blur(); setLogTab("events"); };

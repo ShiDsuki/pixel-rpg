@@ -61,7 +61,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
   const freshFight = () => ({cd:{}, used:{}, marks:{}, next:1, round:0});
   function begin(s, key, n, d, o = {}){
     s.enemy = R.makeEnemy(s, key, n); s.enemy.far = !o.near; s.mode = "combat"; s.defending = false; s.owes = false;
-    s.fight = freshFight();
+    s.fight = freshFight(); if (o.raid) s.fight.raid = s.fight.self = true; /* an attack on a sleeping camp: the first blow finds nobody at the sword */
     plan(s, d); if (o.surprise) { s.enemy.far = false; s.enemy.plan = "hit"; s.owes = true; } /* the first blow is the enemy's */
     /* the hero attacks from hiding: the enemy stands open; a bow keeps its distance */
     if (o.first) { s.enemy.far = cls(s) === "bow"; s.enemy.plan = "rest"; }
@@ -134,7 +134,8 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
   const openWound = s => !!(s.enemy.bleed && s.enemy.bleed.open);
   /* a feint right after a parry; an enemy who stands open gives the greater of the two bonuses, not both */
   const follow = s => Math.max(T.feint.after, s.enemy.plan === "rest" && !s.enemy.frozen ? F.open : 0) / (s.enemy.plan === "rest" && !s.enemy.frozen ? F.open : 1);
-  function mark(s, k){ s.fight.marks[k] = 1; }
+  /* practice is the player's own: what the hero does by himself (fight.self) teaches nothing */
+  function mark(s, k, own = !s.fight.self){ if (own) s.fight.marks[k] = 1; }
   /* the hero's blow. k = strength, pierce = armour and raised guard do not matter, past = only the guard does not */
   function strike(s, d, {k = 1, pierce, past, tech} = {}){
     const e = s.enemy, f = s.fight, c = cls(s), bow = c === "bow", far = e.far, by = [];
@@ -151,7 +152,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
   /* a passive skill strengthens the next attack; only the greatest of such promises counts */
   function ready(s, ev, id){ const f = s.fight, k = B.pass[id]; if (!has(s, id) || k <= f.next) return; f.next = k; ev.push({t:"ready", id, k}); }
   function stop(s, ev){ s.enemy.stopped = true; ev.push({t:"stop", plan:s.enemy.plan, met:!s.enemy.far}); ready(s, ev, "press"); }
-  function wound(s, n, k, open){ s.enemy.bleed = {n, dmg:Math.max(1, Math.round(R.atk(s) * k)), open:!!open}; }
+  function wound(s, n, k, open){ s.enemy.bleed = {n, dmg:Math.max(1, Math.round(R.atk(s) * k)), open:!!open, ...(s.fight.self ? {self:true} : {})}; }
 
   /* one move of the hero: "attack" | "guard" | "flee" | "tech:id" | "drink:item". null = not allowed, nothing changed */
   function move(s, what, d){
@@ -189,6 +190,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
         }
       }
     } else return null;
+    if (f.raid && !f.self && (ev.some(v => v.t === "strike") || id && TECH[id] && TECH[id].kit)) f.hand = true; /* the player has used his weapon himself */
     f.missed = f.parried = f.opened = false; s.owes = true; return ev;
   }
 
@@ -211,13 +213,13 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
       if (f.back && p !== "rush") e.far = true; /* the blow has met nothing, and the ground stays between the two */
     }
     e.stopped = false; f.back = false;
-    if (e.hp > 0 && e.bleed) { e.bleed.n--; e.hp -= e.bleed.dmg; ev.push({t:"bleed", dmg:e.bleed.dmg}); mark(s, "bleed"); if (e.bleed.n <= 0) e.bleed = null; }
+    if (e.hp > 0 && e.bleed) { e.bleed.n--; e.hp -= e.bleed.dmg; ev.push({t:"bleed", dmg:e.bleed.dmg}); mark(s, "bleed", !e.bleed.self); if (e.bleed.n <= 0) e.bleed = null; }
     for (const k in f.cd) if (--f.cd[k] <= 0) delete f.cd[k];
     if (f.marked) f.marked--;
     if (e.hp > 0 && s.hp > 0) plan(s, d);
     return ev;
   }
-  function open(s, ev){ const e = s.enemy, n = Math.round(e.bleed.dmg * T.slash.open); e.bleed = null; e.hp -= n; mark(s, "bleed"); ev.push({t:"open", dmg:n}); }
+  function open(s, ev){ const e = s.enemy, n = Math.round(e.bleed.dmg * T.slash.open); mark(s, "bleed", !e.bleed.self); e.bleed = null; e.hp -= n; ev.push({t:"open", dmg:n}); }
   function blow(s, d, ev, p, guard, back, soft = 1){
     const e = s.enemy, f = s.fight, verb = d.pick(ENEMIES[e.key].hits);
     if (back && p !== "rush") { mark(s, "stepback"); f.missed = true; ev.push({t:"miss", why:"back", verb}); return; }
@@ -280,11 +282,23 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     const well = {attack:b.fit === "attack", guard:is("guard") || is("block"), bulwark:is("guard") || is("block"), deflect:is("parry"), rim:is("stop"), legshot:is("stop"), stepback:is("miss", v => v.why === "back"), slash:b.fit === "slash" && is("open")}[id];
     if (well || b.good.includes(id)) add(id, 1); if (is("strike", v => v.heavy)) add("windup", 1);
   }
+  /* what the hero does by himself while the player is away: the careful profile. He sees only what the player would see, spends
+     no supplies, answers a dangerous intention with whatever can stop or soften it and strikes when it is quiet */
+  function defend(s){
+    const e = s.enemy, can = id => prepared(s).includes(id) && !block(s, id), suits = id => can(id) && !!(hint(s, id) || [])[1], first = ids => ids.find(suits), tech = id => "tech:" + id;
+    if (!e.frozen) {
+      if (/^(heavy|rush|shot)$/.test(e.plan)) { const id = first(["rim", "legshot", "ice", "bulwark", "stepback"]); return id ? tech(id) : "guard"; }
+      const id = first(e.plan === "hit" ? cls(s) === "bow" ? ["stepback"] : ["deflect"] : e.plan === "aim" ? ["legshot"] : []); if (id) return tech(id);
+    }
+    const id = first(["gap", "feint", "halfsword", "aim"]); return id ? tech(id) : "attack";
+  }
   /* after a victory: what the fight has taught. Enemies far below the record teach nothing */
   function finish(s){
     const f = s.fight, e = s.enemy; s.fight = null; if (!f || !e || e.frontier < s.record - B.practice.range) return [];
-    f.marks["win_" + kit(s)] = 1; if (s.equip.shield) f.marks.win_shield = 1;
-    if (/^(sword|great|dagger)$/.test(cls(s))) f.marks.edge = 1; if (R.weather(s).hide) f.marks.fog = 1;
+    if (!f.raid || f.hand) {
+      f.marks["win_" + kit(s)] = 1; if (s.equip.shield) f.marks.win_shield = 1;
+      if (/^(sword|great|dagger)$/.test(cls(s))) f.marks.edge = 1; if (R.weather(s).hide) f.marks.fog = 1;
+    }
     return Object.keys(f.marks).flatMap(k => practice(s, k));
   }
 
@@ -309,6 +323,6 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     Object.assign(s.skills, {first:{...set.first}, others:ok(set.others), pass:ok(set.pass), calm:ok(set.calm)});
     return gone;
   }
-  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, lesson, before, taught, block, hint, move, reply, finish, snapshot, missing, wear};
+  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, lesson, before, taught, block, hint, move, reply, defend, finish, snapshot, missing, wear};
 }
 if (typeof module === "object") module.exports = {makeCombat};

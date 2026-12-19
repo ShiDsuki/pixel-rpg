@@ -71,9 +71,9 @@ function showChest(){
 function showTest(){
   const s = state, t = s.test || {}, put = (act, b, p) => `<div class="quest"><b>${b}</b><button class="btn" data-t="${act}"><span>Включить</span></button><p>${p}</p></div>`;
   openSheet(sheetHead("gear", `Время ×${t.speed || 1}${t.find ? " · путь найдётся" : ""}`, "Проверка") + put("slow", "Обычное время", "Как у игроков.") + put("fast", "Время ×10", "Действия и дороги, начатые после этого, идут в десять раз быстрее.")
-    + put("find", "Найти путь", "Ближайшее исследование найдёт путь наверняка. Один раз.") + put("nine", "Начать у рубежа 9", "Рекорд станет 9, герой окажется на новом месте девятого рубежа.") + Object.keys(PLACES).filter(k => PLACES[k].wild).map(k => put(k, PLACES[k].name, "Сразу оказаться в таком месте.")).join(""), [], ev => {
+    + put("find", "Найти путь", "Ближайшее исследование найдёт путь наверняка. Один раз.") + put("raid", "Гость у костра", "Во время следующего сна на привале нападут на втором часу.") + put("nine", "Начать у рубежа 9", "Рекорд станет 9, герой окажется на новом месте девятого рубежа.") + Object.keys(PLACES).filter(k => PLACES[k].wild).map(k => put(k, PLACES[k].name, "Сразу оказаться в таком месте.")).join(""), [], ev => {
     const b = ev.target.closest("[data-t]"); if (!b) return false;
-    const what = b.dataset.t; const move = !/slow|fast|find/.test(what); if (move) closeSheet();
+    const what = b.dataset.t; const move = !/slow|fast|find|raid/.test(what); if (move) closeSheet();
     send({k:"test", what}, move ? null : again(showTest)); return true;
   });
 }

@@ -128,9 +128,24 @@ function showShop(side="buy", scroll=0){
     });
   $("#ov .sheet").scrollTop=scroll;
 }
+/* sleep by the fire in the wild: real time, the risk and who keeps guard are told beforehand */
+function showNap(){
+  const s = state, full = WORLD.napFull(s), list = REST_AT.map(r => ({...r, hrs:hoursUntil(r.h)})).filter(r => r.hrs < 24).sort((a, b) => a.hrs - b.hrs), same = list.find(r => r.hrs === full);
+  if (full) list.unshift({full:true, hrs:full, icon:"heal", name:"До восстановления" + (same ? " · " + low(same.name) : "")});
+  const rows = list.filter(r => r !== same).map(r => {
+    const n = WORLD.nap(s, r.hrs);
+    return `<div class="quest"><b>${icon(r.icon)}${r.name} · ${hhmm(n.to)}</b><button class="btn${r.full ? " primary" : ""}" data-rest="${r.full ? "full" : r.h}"><span>${mins(n.ms)}</span></button><p>${n.hp}/${maxHp()} здоровья · ${n.mp}/${maxMp()} маны<br>Риск нападения ${Math.round(n.risk * 100)}%</p></div>`;
+  }).join("");
+  openSheet(sheetHead("tent", `${loc().name} · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>${full ? "" : "Силы полны, можно только дождаться другого времени. "}Сон идёт и при закрытой игре. Проснуться можно в любой миг: пройденные часы засчитаны.</p><p class="note">Самооборона: осторожно, без зелий</p>${X.cls(s) === "bow" && !X.prepared(s).includes("stepback") ? `<div class="nap-warn" role="note"><p>Враги могут напасть вплотную. С луком пригодится «Отскок».</p><button class="btn" data-nap-prep>${icon("swords")}<span>Подготовка</span></button></div>` : ""}` + rows, [], ev => {
+    if (ev.target.closest("[data-nap-prep]")) { closeSheet(); showPrep(); napBack(true); return true; }
+    const b = ev.target.closest(".quest")?.querySelector("[data-rest]"); if (!b) return false;
+    closeSheet(); send(b.dataset.rest === "full" ? {k:"rest", full:true} : {k:"rest", h:+b.dataset.rest}); return true;
+  });
+}
 /* rest until the start of a part of the day */
 function showRest(where){
   const s = state, inn = where === "inn";
+  if (where === "camp") return showNap();
   const rows = REST_AT.map(r => ({...r, hrs:hoursUntil(r.h)})).filter(r => r.hrs < 24).sort((a, b) => a.hrs - b.hrs).map(r => {
     const price = inn ? innPrice(r.hrs) : 0, dis = inn && s.gold < price;
     const gain = (cur,max) => Math.min(max,cur+Math.ceil(max*REST_HEAL[where])*r.hrs);
@@ -138,8 +153,7 @@ function showRest(where){
     const note = (inn && r.hrs >= 6 ? `Полный сон: ещё 30 минут ${N("+5%", "deal")} опыта. ` : "") + estimate;
     return `<div class="quest"><b>${icon(r.icon)}${r.name} · ${hhmm(r.h)}</b><button class="btn" data-rest="${r.h}"${dis ? " disabled" : ""}>${icon("moon")}<span>${r.hrs} ч${inn ? " · " + price + " зол." : ""}</span></button><p>${note}</p></div>`;
   }).join("");
-  const head = where === "main" ? sheetHead("fire", `Главный лагерь · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>У этого огня никто не потревожит.</p>` : where === "haven" ? sheetHead("moon", `${loc().name} · ${hhmm(gameHour())}`, "Ночлег") + `<p>Под крышей вас никто не потревожит. Денег с вас не возьмут.</p>` : inn ? sheetHead("moon", `Трактир «Кочерга» · ${hhmm(gameHour())}`, "Комната наверху") + `<p>Хозяин спрашивает, до какого часа вас не будить. Чем дольше сон, тем дороже комната.</p>`
-    : sheetHead("tent", `${loc().name} · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>Показан запас сил после непрерывного сна. На привале возможно нападение, особенно ночью.</p>`;
+  const head = where === "main" ? sheetHead("fire", `Главный лагерь · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>У этого огня никто не потревожит.</p>` : where === "haven" ? sheetHead("moon", `${loc().name} · ${hhmm(gameHour())}`, "Ночлег") + `<p>Под крышей вас никто не потревожит. Денег с вас не возьмут.</p>` : inn ? sheetHead("moon", `Трактир «Кочерга» · ${hhmm(gameHour())}`, "Комната наверху") + `<p>Хозяин спрашивает, до какого часа вас не будить. Чем дольше сон, тем дороже комната.</p>` : "";
   openSheet(head + rows, [], ev => {
     const b = ev.target.closest(".quest")?.querySelector("[data-rest]"); if (!b || b.disabled) return false;
     closeSheet(); send({k:"rest", h:+b.dataset.rest}); return true;
