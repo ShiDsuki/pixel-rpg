@@ -1,8 +1,9 @@
 "use strict";
 /* ================= side road: a tiny 16×16 wanderer walks left → right while the world scrolls past =================
    Static backdrop (far land, ground, road) is painted once into #bg; clouds, birds and three prop
-   layers (trees behind the road, bushes at its edge, tufts in the foreground) loop on #side at art resolution. */
+   layers (trees behind the road, bushes at its edge) loop on #side, what passes in front of the wanderer and his enemy loops on #front. */
 const SIDE_W = 112;
+const BELOW = 8, BELOW_INN = 10; /* art pixels between the road and the lower edge of the scene */
 const H16_PAL = {o:"#1c1418", C:"#6a5a70", c:"#46384e", F:"#d8c8a8", f:"#9a8a70", K:"#2a1e26", E:"#f2d27a", P:"#7a5a3a", p:"#4e3826", R:"#a89470", T:"#4a3e46", B:"#241a1c", L:"#3a3234", Y:"#ffd27a"};
 const H16_GLOW = "EY";
 const H16_BODY = [
@@ -104,6 +105,15 @@ function sideProp(S, [kind, col, snow]){
       if (winter()) { x.fillStyle = P.c("#e8eaf2"); x.beginPath(); x.ellipse(5, 4, 4, 3, 0, Math.PI, 0); x.fill(); } });
     case "tuft": return sideSprite(S, 7, 6, (P, x) => {
       for (let i = 0; i < 4; i++) { x.fillStyle = P.c(col, 0, .75 + r() * .5); const hh = 2 + (r() * 4 | 0); x.fillRect(1 + i * 1.5 | 0, 6 - hh, 1, hh); } });
+    case "clump": return sideSprite(S, 19, 16, (P, x) => { /* long blades leaning both ways, darker at the root */
+      for (let i = 0; i < 15; i++) { const mid = 1 - Math.abs(i - 7) / 8, hh = 5 + (6 + r() * 6) * mid | 0, lean = (i - 7) / 7 * 3, tip = i % 3 === 1;
+        for (let y = 0; y < hh; y++) { const t = y / hh; x.fillStyle = tip && t > .55 ? P.c(snow || col, 0, .95) : P.c(col, 0, .3 + t * .42); x.fillRect(Math.round(2 + i + lean * t * t), 15 - y, t < .6 ? 2 : 1, 1); } } });
+    case "reed": return sideSprite(S, 9, 17, (P, x) => { for (let i = 0; i < 5; i++) { const h = 9 + (r() * 6 | 0), bx = 1 + i * 1.7 | 0; x.fillStyle = P.c(col, 0, .5); x.fillRect(bx, 17 - h, 1, h); if (i % 2) { x.fillStyle = P.c("#5a3c22", 0, .9); x.fillRect(bx, 17 - h, 1, 3); } } });
+    case "bank": return sideSprite(S, 24, 8, (P, x) => { x.fillStyle = P.c("#c4ccdc"); x.beginPath(); x.ellipse(12, 8, 11.5, 5 + r() * 2, 0, Math.PI, 0); x.fill(); x.fillStyle = P.c("#e8eaf2"); x.beginPath(); x.ellipse(11, 7, 8.5, 3.6, 0, Math.PI, 0); x.fill(); });
+    case "crag": return sideSprite(S, 16, 14, (P, x) => { x.translate(0, 3); x.fillStyle = P.c("#4a4540", 0, .6); x.fillRect(1, 7, 14, 4); const t = -3 + (r() * 4 | 0);
+      x.fillStyle = P.c("#4a4540", 0, .8); x.beginPath(); x.moveTo(0, 11); x.lineTo(3, t + 4); x.lineTo(7, t); x.lineTo(11, t + 2); x.lineTo(15, 11); x.fill();
+      x.fillStyle = P.c(snow ? "#e8eaf2" : "#6e6860", 0, .9); x.beginPath(); x.moveTo(3, t + 4); x.lineTo(7, t); x.lineTo(8, t + 4); x.lineTo(5, t + 6); x.fill(); });
+    case "fence": return sideSprite(S, 26, 10, (P, x) => { x.fillStyle = P.c("#4a3424", 0, .8); for (const bx of [2, 12, 22]) x.fillRect(bx, 1, 2, 9); x.fillStyle = P.c("#6a4a30", 0, .8); x.fillRect(0, 3, 26, 1); x.fillRect(0, 7, 26, 1); });
     case "stump": return sideSprite(S, 8, 6, (P, x) => { x.fillStyle = P.c("#4a3424"); x.fillRect(2, 2, 4, 4); x.fillStyle = P.c("#8a6a48"); x.fillRect(2, 1, 4, 1); x.fillStyle = P.c("#3a2a1c"); x.fillRect(1, 5, 6, 1); });
     case "mush": return sideSprite(S, 5, 5, (P, x) => { x.fillStyle = P.c("#d8ccb0"); x.fillRect(2, 2, 1, 3); x.fillStyle = P.c("#a8402e"); x.fillRect(0, 1, 5, 1); x.fillRect(1, 0, 3, 1); });
     case "drift": return sideSprite(S, 16, 4, (P, x) => { x.fillStyle = P.c("#e8eaf2"); x.beginPath(); x.ellipse(8, 4, 7.5, 3, 0, Math.PI, 0); x.fill(); x.fillStyle = P.c("#bcc4d6"); x.fillRect(4, 3, 8, 1); });
@@ -301,15 +311,26 @@ function sideTavern(S, gy){
   /* barrels by the bar */
   for (const [x, y] of [[bx - 12, gy - 9], [bx - 9, gy - 17]]) { f("#1a1214", x, y, 8, 9); f("#6a4628", x + 1, y + 1, 6, 7); f("#2e2a28", x + 1, y + 2, 6, 1); f("#2e2a28", x + 1, y + 6, 6, 1); f("#8a6038", x + 2, y + 1, 1, 7); }
 }
+/* what passes closest to the eye, in front of the wanderer: dark clumps in the colours of the ground */
+function frontSet(set){
+  const key = loc().key, land = landFor(), g = land ? land.grd : set.fg.filter(p => p[1]).map(p => p[1]);
+  if (set.roof) return [["crag"], ["crag"], ["rock"]];
+  if (winter()) return [["bank"], ["clump", "#9a9284", "#e8eaf2"], ["bank"], ["crag", 0, 1]];
+  const a = g[0] || "#4e5a2a", b = g[1] || a, tips = land && season().key !== "autumn" ? [b] : set.fg.filter(p => p[1]).map(p => p[1]), list = [0, 1, 2].map(i => ["clump", i % 2 ? b : a, tips[i % tips.length]]);
+  return key === "town" ? [...list, ["fence"]] : key === "swamp" ? [...list, ["reed", "#5a6238"]] : key === "fortress" || key === "monastery" ? [...list, ["crag"]] : list;
+}
+/* a point given for the old tall scene (road at 78% of 91 art pixels), in percent of the present one */
+const sideY = y => (H => ((SIDE.gy || H * .9) - (78 - y) * .91) / H * 100)(SIDE.H || 80);
 function sideBuild(S){
   const {W, H, r} = S, set = sideSet(loc().key);
-  const gy = Math.round(H * .78), hor = Math.round(H * .5);
   SIDE.inn = !!state.inn && !!loc().town;
+  const gy = H - (SIDE.inn ? BELOW_INN : BELOW), hor = Math.round(gy * .64), ar = $("#arena");
+  ar.style.setProperty("--ground", ((H - gy - 1) / H * 100).toFixed(2) + "%"); ar.style.setProperty("--art", (100 / H).toFixed(4) + "%"); SIDE.H = H;
   if (SIDE.inn) {
     sideTavern(S, gy);
     const none = () => ({imgs:[], items:[], base:0, sp:0, gap:[0, 0]});
     SIDE.gy = gy; SIDE.hor = hor; SIDE.S = {...S, c:() => "rgb(255,228,196)"}; SIDE.camp = false;
-    SIDE.layers = [none(), none(), none()]; SIDE.clouds = []; SIDE.skyOn = false; SIDE.birds = []; SIDE.birdsOk = false; SIDE.rng = r;
+    SIDE.layers = [none(), none(), none(), none()]; SIDE.clouds = []; SIDE.skyOn = false; SIDE.birds = []; SIDE.birdsOk = false; SIDE.rng = r;
     SIDE.lamp = .3; SIDE.innX = .37;
     return;
   }
@@ -317,8 +338,7 @@ function sideBuild(S){
   const variants = list => list.flatMap(p => [sideProp(S, p), sideProp(S, p)]);
   const layer = (list, base, sp, gap) => ({imgs:variants(list), base, sp, gap, items:[]});
   SIDE.gy = gy; SIDE.hor = hor; SIDE.S = S; SIDE.hero = sideHero(S);
-  SIDE.layers = [layer(set.mid, gy - 2, 6, [8, 40]), layer(set.near, gy - 1, 12, [12, 38]), layer(set.fg, H + 1, 18, [5, 22])];
-  SIDE.fgIndex = 2;
+  SIDE.layers = [layer(set.mid, gy - 2, 6, [8, 40]), layer(set.near, gy - 1, 12, [12, 38]), layer(set.fg, gy + 6, 19, [7, 26]), layer(frontSet(set), H + 1, 31, [12, 40])];
   for (const L of SIDE.layers) { if (!L.imgs.length) continue; let x = -r() * 20; while (x < W + 40) { const img = pk(S, L.imgs); L.items.push({img, x}); x += img.width + L.gap[0] + r() * (L.gap[1] - L.gap[0]); } }
   SIDE.clouds = [];
   SIDE.skyOn = !P.inside(state);

@@ -30,7 +30,7 @@ function renderStatus(){
   $("#gold").textContent = s.gold;
   const sheet = s.view === "sheet";
   $("#dockSheet").classList.toggle("on", sheet); $("#dockSheet").setAttribute("aria-pressed", String(sheet));
-  $("#arena").hidden = sheet; $("#sheetView").hidden = !sheet;
+  $("#arena").hidden = sheet; $("#sheetView").hidden = !sheet; $("#app").classList.toggle("sheeting", sheet);
 }
 function renderHead(){
   const s = state, L = loc();

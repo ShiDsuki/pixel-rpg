@@ -81,12 +81,13 @@ function sideFrame(now){
   requestAnimationFrame(sideFrame);
   const c = $("#side"); if (!c) return;
   const on = sideOn() && !!SIDE.layers && bgKey.startsWith("side");
-  c.classList.toggle("on", on);
+  c.classList.toggle("on", on); const fc = $("#front"); fc.classList.toggle("on", on);
   const dt = Math.min(.05, (now - (SIDE.t || now)) / 1000); SIDE.t = now;
   if (!on || document.hidden || state.view === "sheet") return;
   const {W, H} = artSize(); if (!W) return;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-  const x = c.getContext("2d"), k = reduceMotion ? 0 : dt, walking = now < WALK.until, R = Math.random;
+  if (fc.width !== W || fc.height !== H) { fc.width = W; fc.height = H; }
+  const x = c.getContext("2d"), front = fc.getContext("2d"), k = reduceMotion ? 0 : dt, walking = now < WALK.until, R = Math.random;
   SIDE.v += ((walking ? 1 : 0) - SIDE.v) * Math.min(1, dt * 5);
   skyFrame(k, SIDE.v, W, H);
   x.clearRect(0, 0, W, H);
@@ -105,7 +106,7 @@ function sideFrame(now){
     x.fillRect(X, Y, 1, 1); x.fillRect(X - 1, Y - (up ? 1 : 0), 1, 1); x.fillRect(X + 1, Y - (up ? 1 : 0), 1, 1);
     return b.x > -4;
   });
-  const drawLayer = L => {
+  const drawLayer = (L, to = x) => {
     if (!L.imgs.length) return;
     for (const it of L.items) it.x -= L.sp * SIDE.v * k;
     while (L.items.length && L.items[0].x + L.items[0].img.width < -2) L.items.shift();
@@ -114,7 +115,7 @@ function sideFrame(now){
       const img = L.imgs[SIDE.rng() * L.imgs.length | 0], nx = last ? last.x + last.img.width + L.gap[0] + SIDE.rng() * (L.gap[1] - L.gap[0]) : W;
       last = {img, x:nx}; L.items.push(last);
     }
-    for (const it of L.items) if (it.x < W) x.drawImage(it.img, Math.round(it.x), L.base - it.img.height);
+    for (const it of L.items) if (it.x < W) to.drawImage(it.img, Math.round(it.x), L.base - it.img.height);
   };
   const mode = state.mode, camp = atFire() && SIDE.camp;
   if (!camp) { drawLayer(SIDE.layers[0]); drawLayer(SIDE.layers[1]); }
@@ -141,5 +142,5 @@ function sideFrame(now){
   if (fl > .01) { const g = x.createRadialGradient(lx, ly, 0, lx, ly, 12); g.addColorStop(0, `rgba(255,200,110,${fl})`); g.addColorStop(1, "rgba(255,200,110,0)"); x.fillStyle = g; x.fillRect(lx - 12, ly - 12, 24, 24); }
   if (guard) { x.fillStyle = "rgba(210,170,99,.3)"; x.fillRect(hxp + 13, hyp + 5, 7, 12); }
   if (strip && alpha > 0) { const n = strip.width / 24, f = Math.max(0, Math.min(n - 1, anim === "idle" || anim === "run" ? fi % n : fi)); x.drawImage(strip, f * 24, 0, 24, 24, hxp, hyp, 24, 24); }
-  drawLayer(SIDE.layers[2]);
+  front.clearRect(0, 0, W, H); drawLayer(SIDE.layers[2], front); if (!camp) drawLayer(SIDE.layers[3], front);
 }

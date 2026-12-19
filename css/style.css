@@ -54,7 +54,8 @@ button{font:inherit;color:inherit}
 
 [hidden]{display:none!important}
 /* top area: scene (fighters over location) or character sheet */
-.top{position:relative;flex:none;height:clamp(230px,38vh,330px)}
+.top{position:relative;flex:none;height:clamp(190px,30vh,270px)}
+.app.sheeting .top{height:clamp(230px,38vh,330px)}
 .sheet-view{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
 .sheet-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:5px;min-height:100%}
 .sheet-grid>*{min-width:0}
@@ -64,7 +65,7 @@ button{font:inherit;color:inherit}
 .arena canvas.sky{opacity:0;transition:opacity .6s}.arena canvas.sky.on{opacity:1}
 .arena canvas.sky,.arena canvas.bg,.arena canvas.side,.wx-layer{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;border-radius:2px}
 .wx-layer{z-index:2}
-.arena::after{content:"";position:absolute;inset:4px;pointer-events:none;z-index:2;background:linear-gradient(180deg,rgba(10,8,6,.55),rgba(10,8,6,0) 30%,rgba(10,8,6,0) 78%,rgba(10,8,6,.5))}
+.arena::after{content:"";position:absolute;inset:4px;pointer-events:none;z-index:2;background:linear-gradient(180deg,rgba(10,8,6,.55),rgba(10,8,6,0) 30%,rgba(10,8,6,0) 88%,rgba(10,8,6,.4))}
 .bg.fade{animation:sceneIn .9s ease}
 .fighters canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
 .hero-back,.hero-camp{position:absolute;opacity:0;transition:opacity .6s}
@@ -96,11 +97,11 @@ button{font:inherit;color:inherit}
 .slash{position:absolute;left:50%;top:-15%;bottom:-15%;width:2px;background:linear-gradient(transparent,var(--blood),transparent);transform:rotate(16deg);opacity:0;transition:opacity .5s;box-shadow:0 0 12px var(--blood)}
 .arena.fight .slash{opacity:.55}
 .arena[data-pose="side"] .slash,.arena[data-pose="side"] .hero,.arena[data-pose="side"] .hero-back,.arena[data-pose="side"] .hero-camp{display:none}
-.arena[data-pose="side"] .foe-fig{right:8%;bottom:21%;height:27%;width:26%}
+.arena[data-pose="side"] .foe-fig{right:8%;bottom:var(--ground,10%);height:calc(var(--art,1.25%)*24.5);width:26%}
 .arena[data-pose="side"] .foe-fig canvas{filter:drop-shadow(0 0 1.5px var(--rim))}
 .arena[data-pose="side"] .foe-fig.float canvas{animation:float16 2.4s ease-in-out infinite alternate}
 @keyframes float16{to{transform:translateY(-4%)}}
-.arena[data-pose="side"] .foe-fig.boss{right:3%;bottom:21%;height:44%;width:40%}
+.arena[data-pose="side"] .foe-fig.boss{right:3%;bottom:var(--ground,10%);height:calc(var(--art,1.25%)*40);width:40%}
 .foe-fig.enter{animation:foeEnter .55s cubic-bezier(.2,.8,.2,1) both}
 @keyframes foeEnter{from{opacity:0;transform:translateX(35%)}}
 .foe-fig.hit{animation:foeHit .38s ease}
@@ -597,14 +598,13 @@ body::after{display:none}
 @media (max-height:720px){
   .app{gap:6px;padding-block:6px 8px}
   .status{padding-bottom:4px}.emblem{width:40px;height:40px}
-  .top{height:clamp(160px,30vh,250px)}
-  .app.chatting .top{height:clamp(120px,18vh,180px)}
+  .top{height:clamp(172px,27vh,210px)}.app.sheeting .top{height:clamp(160px,30vh,250px)}
   .stage{min-height:84px}
   .btn{min-height:38px}.chip{min-height:32px}.trip{min-height:38px}.dock-btn{height:38px;gap:2px}.dock-btn .ic{width:16px;height:16px}
   .divider{margin:-3px 0}
 }
 /* chat tab: the scene shrinks so more messages fit */
-.app.chatting .top{height:clamp(150px,22vh,220px)}
+.app.chatting:not(.sheeting) .top{height:clamp(130px,19vh,190px)}
 .btn{min-height:44px}.chip{min-height:36px}.trip{min-height:44px}.actions{gap:6px}.dock-btn{height:42px}
 .page{font-size:16px}
 .pg-h{font-size:24px}.jd h3{font-size:24px}.jrow b{font-size:16px}

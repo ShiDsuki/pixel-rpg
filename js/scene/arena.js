@@ -4,7 +4,7 @@ let foeUid = null, foeExit = null;
 function anim(el, cls){ if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 const heroX = () => ({back:50, camp:30, side:37}[$("#arena").dataset.pose] || 26);
 const foeNear = () => state.mode === "combat" && state.enemy && !state.enemy.far;
-const foeXY = () => $("#arena").dataset.pose === "side" ? [foeNear() ? 64 : 76, 62] : [72, 48];
+const foeXY = () => $("#arena").dataset.pose === "side" ? [foeNear() ? 64 : 76, sideY(62)] : [72, 48];
 function pop(who, text, kind, small){
   if (state.view === "sheet") return;
   const p = document.createElement("span");
@@ -12,7 +12,7 @@ function pop(who, text, kind, small){
   p.textContent = text;
   const side = $("#arena").dataset.pose === "side";
   p.style.left = ((who === "foe" ? (side ? foeXY()[0] : 70) : heroX()) + (Math.random() - .5) * 14) + "%";
-  p.style.top = ((side ? 40 : 30) + Math.random() * 16) + "%";
+  p.style.top = ((side ? sideY(40) : 30) + Math.random() * 16) + "%";
   $("#arena").appendChild(p);
   setTimeout(() => p.remove(), 1200);
 }

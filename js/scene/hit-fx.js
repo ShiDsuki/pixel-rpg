@@ -34,6 +34,6 @@ function fxIce(){
 }
 function fxHeal(){
   const x = heroX();
-  fxEl("fx-ring", x, $("#arena").dataset.pose === "side" ? 80 : 88);
+  fxEl("fx-ring", x, $("#arena").dataset.pose === "side" ? sideY(80) : 88);
   for (let i = 0; i < 14; i++) fxEl("fx-mote", x + (Math.random() - .5) * 26, 45 + Math.random() * 42, {"animation-delay":(Math.random() * .45) + "s"});
 }

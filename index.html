@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>No Name</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="css/style.css?v=s4">
+<link rel="stylesheet" href="css/style.css?v=s5">
 </head>
 <body>
 
@@ -73,6 +73,7 @@
       <canvas class="sky" id="sky" aria-hidden="true"></canvas><canvas class="bg" id="bg" aria-hidden="true"></canvas><canvas class="side" id="side" aria-hidden="true"></canvas>
       <div class="tint" id="tint"></div>
       <div class="fighters"><div class="slash"></div><div class="hero" id="hero"></div><div class="hero-back" id="heroBack"></div><div class="hero-camp" id="heroCamp"></div><div id="foeSlot"></div></div>
+      <canvas class="side" id="front" aria-hidden="true"></canvas>
       <canvas class="wx-layer" id="wx" aria-hidden="true"></canvas>
       <div class="plate l" id="plateL"></div>
       <div class="plate r" id="plateR"></div>
@@ -123,49 +124,49 @@
 <div id="overlayRoot"></div>
 
 <!-- plain scripts, in order: each file may use what the files above it define -->
-<script src="js/config.js?v=s4"></script>
-<script src="js/scene/icons.js?v=s4"></script>
-<script src="js/core/rules.js?v=s4"></script>
-<script src="js/core/helpers.js?v=s4"></script>
-<script src="js/data/balance.js?v=s4"></script>
-<script src="js/data/content.js?v=s4"></script>
-<script src="js/data/places.js?v=s4"></script>
-<script src="js/data/asks.js?v=s4"></script>
-<script src="js/data/skills.js?v=s4"></script>
-<script src="js/core/combat.js?v=s4"></script>
-<script src="js/core/path.js?v=s4"></script>
-<script src="js/core/migrate.js?v=s4"></script>
-<script src="js/core/world.js?v=s4"></script>
-<script src="js/derived.js?v=s4"></script>
-<script src="js/state.js?v=s4"></script>
-<script src="js/cloud.js?v=s4"></script>
-<script src="js/telegram.js?v=s4"></script>
-<script src="js/audio/sound.js?v=s4"></script>
-<script src="js/audio/music.js?v=s4"></script>
-<script src="js/ui/log.js?v=s4"></script>
-<script src="js/scene/painter.js?v=s4"></script>
-<script src="js/scene/hero-sheet.js?v=s4"></script>
-<script src="js/scene/side-road.js?v=s4"></script>
-<script src="js/scene/sky-land.js?v=s4"></script>
-<script src="js/scene/doll.js?v=s4"></script>
-<script src="js/scene/foe-art.js?v=s4"></script>
-<script src="js/scene/wanderer-art.js?v=s4"></script>
-<script src="js/scene/hero-poses.js?v=s4"></script>
-<script src="js/scene/arena.js?v=s4"></script>
-<script src="js/scene/weather-fx.js?v=s4"></script>
-<script src="js/scene/hit-fx.js?v=s4"></script>
-<script src="js/ui/render.js?v=s4"></script>
-<script src="js/net.js?v=s4"></script>
-<script src="js/link.js?v=s4"></script>
-<script src="js/play.js?v=s4"></script>
-<script src="js/game.js?v=s4"></script>
-<script src="js/fight.js?v=s4"></script>
-<script src="js/journey.js?v=s4"></script>
-<script src="js/ui/lantern.js?v=s4"></script>
-<script src="js/ui/sheets.js?v=s4"></script>
-<script src="js/ui/prep.js?v=s4"></script>
-<script src="js/ui/journal.js?v=s4"></script>
-<script src="js/ui/chat.js?v=s4"></script>
-<script src="js/main.js?v=s4"></script>
+<script src="js/config.js?v=s5"></script>
+<script src="js/scene/icons.js?v=s5"></script>
+<script src="js/core/rules.js?v=s5"></script>
+<script src="js/core/helpers.js?v=s5"></script>
+<script src="js/data/balance.js?v=s5"></script>
+<script src="js/data/content.js?v=s5"></script>
+<script src="js/data/places.js?v=s5"></script>
+<script src="js/data/asks.js?v=s5"></script>
+<script src="js/data/skills.js?v=s5"></script>
+<script src="js/core/combat.js?v=s5"></script>
+<script src="js/core/path.js?v=s5"></script>
+<script src="js/core/migrate.js?v=s5"></script>
+<script src="js/core/world.js?v=s5"></script>
+<script src="js/derived.js?v=s5"></script>
+<script src="js/state.js?v=s5"></script>
+<script src="js/cloud.js?v=s5"></script>
+<script src="js/telegram.js?v=s5"></script>
+<script src="js/audio/sound.js?v=s5"></script>
+<script src="js/audio/music.js?v=s5"></script>
+<script src="js/ui/log.js?v=s5"></script>
+<script src="js/scene/painter.js?v=s5"></script>
+<script src="js/scene/hero-sheet.js?v=s5"></script>
+<script src="js/scene/side-road.js?v=s5"></script>
+<script src="js/scene/sky-land.js?v=s5"></script>
+<script src="js/scene/doll.js?v=s5"></script>
+<script src="js/scene/foe-art.js?v=s5"></script>
+<script src="js/scene/wanderer-art.js?v=s5"></script>
+<script src="js/scene/hero-poses.js?v=s5"></script>
+<script src="js/scene/arena.js?v=s5"></script>
+<script src="js/scene/weather-fx.js?v=s5"></script>
+<script src="js/scene/hit-fx.js?v=s5"></script>
+<script src="js/ui/render.js?v=s5"></script>
+<script src="js/net.js?v=s5"></script>
+<script src="js/link.js?v=s5"></script>
+<script src="js/play.js?v=s5"></script>
+<script src="js/game.js?v=s5"></script>
+<script src="js/fight.js?v=s5"></script>
+<script src="js/journey.js?v=s5"></script>
+<script src="js/ui/lantern.js?v=s5"></script>
+<script src="js/ui/sheets.js?v=s5"></script>
+<script src="js/ui/prep.js?v=s5"></script>
+<script src="js/ui/journal.js?v=s5"></script>
+<script src="js/ui/chat.js?v=s5"></script>
+<script src="js/main.js?v=s5"></script>
 </body>
 </html>
