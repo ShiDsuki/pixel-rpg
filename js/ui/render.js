@@ -50,9 +50,9 @@ function renderActions(){
       h += napHTML();
       h += BTN("wake", "sun", "Проснуться", {cls:"wide"});
     } else {
-      h += BTN("rest", "moon", "Отдохнуть", {cls:"primary"});
-      h += BTN("reflect", "flame", "Задуматься", {dis:!!s.reflected});
-      h += BTN("prep", "swords", "Подготовка", {cls:"tight"}) + BTN("breakcamp", "torch", "В дорогу", {cls:"tight"});
+      /* as everywhere: the way on is on the top left and golden, the stop is to the right of it */
+      h += BTN("breakcamp", "torch", "В дорогу", {cls:"primary"}) + BTN("rest", "moon", "Отдохнуть");
+      h += BTN("prep", "swords", "Подготовка") + BTN("reflect", "flame", "Задуматься", {dis:!!s.reflected});
     }
   } else if (s.ask) {
     h += P.options(s).map(o => BTN("answer:" + o.id, "chev", o.label, {cls:"wide ask", dis:!o.ok, small:[o.cost && o.cost + " зол.", o.small].filter(Boolean).join(" · ")})).join("");

@@ -150,7 +150,7 @@ function mobileLayout(){
       btn("noop")?.classList.remove("wide"); btn("wake")?.classList.remove("wide");
       if(btn("noop"))btn("noop").querySelector("span").textContent = "Сон · "+hhmm(gameHour());
     } else if (s.mode==="camp"){
-      last("prep","reflect","rest","breakcamp");
+      last("breakcamp","rest","prep","reflect");
     } else if (s.ask) {
       box.insertAdjacentHTML("afterbegin",'<div class="decision">'+esc(ASKS[s.ask.id]?.title||"Решите, как поступить")+'</div>');
     } else if (s.act){

@@ -95,7 +95,7 @@ button:focus-visible,summary:focus-visible{outline-offset:-3px;outline:2px solid
 .actions .trip{font:550 14px/1.2 var(--f-body);padding:3px 7px;gap:4px;text-align:center}
 .trip.half{grid-column:1}.trip.half .ic{display:none}
 .trip b{font:600 14px/1 var(--f-body);white-space:nowrap;color:#ffdda2}
-.actions [data-act=stop],.actions [data-act=breakcamp],.actions [data-act=leaveInn]{color:#efd9bc}
+.actions [data-act=stop],.actions [data-act=leaveInn]{color:#efd9bc}
 .actions [data-act=stop] .ic{display:none}
 .actions [data-act=noop]{flex-wrap:wrap;gap:2px 5px}.actions [data-act=noop] .ic{display:none}
 .actions [data-act=noop] small{flex-basis:100%}
