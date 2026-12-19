@@ -36,6 +36,7 @@ const BALANCE = {
     slash:{cd:4, k:.7, bleed:.25, open:4, soft:.4}, gap:{cd:1, good:1.9, bad:1, opened:true}, aim:{cd:2, k:1.7}, legshot:{cd:2, k:.6}, stepback:{cd:4}, bandage:{heal:.18}, rend:{cd:4, k:.6, bleed:.28}, listen:{cd:2},
     fire:{cd:2, low:6, high:10, perLevel:1.2}, ice:{cd:3, low:5, high:8, perLevel:.6}, heal:{cd:2, low:20, high:28, perLevel:2},
   },
+  lesson:{show:3, done:2, weak:.3}, /* a piece of advice in a fight: shown so many times at most, gone after so many good uses; below "weak" health attacks are not advised */
   pass:{sturdy:.7, press:1.4, riposte:1.3, scent:1.2, eye:1.15, shadow:.1, gritBelow:.33, grit:.15},
   calm:{careful:.6, guide:.06, haggle:1.2},
   drop:{normal:.45, elite:1},

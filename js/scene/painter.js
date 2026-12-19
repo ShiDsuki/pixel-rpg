@@ -81,7 +81,7 @@ function pGrass(S, top, base, tip){
   for (let i = 0; i < 600; i++) {
     const t = r(), y = top + (H - top) * t, h = 1 + t * 4;
     ctx.fillStyle = S.c(r() < .5 ? base : tip, (1 - t) * .2, .75 + r() * .45);
-    ctx.fillRect(r() * W | 0, y - h | 0, 1, Math.max(1, h | 0));
+    ctx.fillRect(r() * W | 0, Math.max(top, y - h | 0), 1, Math.max(1, h | 0)); /* nothing above the ground: this picture stands still, the ground does not */
   }
 }
 

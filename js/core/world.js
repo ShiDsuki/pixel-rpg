@@ -7,7 +7,7 @@
      ["say", t, h, extra]     a line of the log (already added to state.log)
      ["beat", patch, ms]      show the state as it is in "patch", then wait: the enemy answers after a pause
      anything else            an effect with that name in js/play.js; it changes nothing */
-function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS, HAVENS, SIGNS, KITS, TECH, PASS, CALM, B}, opts = {}){
+function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS, HAVENS, SIGNS, KITS, NOTES, TECH, PASS, CALM, B}, opts = {}){
   let s, now, d, out; /* the hero, the time, the dice and the cues of the command being carried out */
   const own = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);
 
@@ -222,14 +222,14 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   };
   const tellAll = (ev, e) => ev.forEach(v => TELL[v.t](v, e));
   function fight(what){
-    const e = s.enemy, ev = X.move(s, what, d); if (!ev) return false;
-    tellAll(ev, e); if (s.mode === "combat") foeAnswer(); return true;
+    const e = s.enemy, was = s.mode === "combat" && e ? X.before(s) : null, ev = X.move(s, what, d); if (!ev) return false;
+    tellAll(ev, e); if (s.mode === "combat") foeAnswer(ev); if (was) X.taught(s, what, was, ev); return true;
   }
   /* the hero has moved: the enemy falls or answers. Both halves of the round are settled in one command */
-  function foeAnswer(){
+  function foeAnswer(seen = []){
     const e = s.enemy;
     if (e.hp <= 0) { beat(s.equip.weapon && ITEMS[s.equip.weapon].vis === "bow" ? 570 : 380); s.owes = false; return win(); }
-    beat(650); tellAll(X.reply(s, d), e);
+    const ev = X.reply(s, d); seen.push(...ev); beat(650); tellAll(ev, e);
     if (s.hp <= 0) die(); else if (e.hp > 0) weatherTick();
     if (s.mode === "combat" && e.hp <= 0) win();
   }
@@ -352,12 +352,18 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   /* --- gear --- */
   /* another grip brings its own first technique */
   function tellGrip(was){ const k = X.kit(s), id = X.firstOf(s); if (k !== was && id) say("lore", `${KITS[k]}: первым приёмом становится «${TECH[id].name}».`); }
+  /* a note about a kind of weapon, once in the life of a hero, when he first takes it up */
+  function tellNote(){
+    const k = X.kit(s), n = own(NOTES, k) && NOTES[k]; if (!n || s.tips === false || (s.noted = s.noted || {})[k]) return;
+    s.noted[k] = 1; say("title", "Заметка странника", {icon:"scroll"}); say("lore", n.tech && X.prepared(s).includes(n.tech) ? n.ready : n.txt);
+  }
+  const armed = slot => slot === "weapon" || slot === "shield";
   const canDress = () => !s.sleeping && s.mode !== "combat" && s.mode !== "dead";
   /* a thing is named by its place and its kind: if the bag has changed meanwhile, the command is refused */
   const inBag = c => Number.isInteger(c.i) && s.inv[c.i] && s.inv[c.i].id === c.id ? s.inv[c.i] : null;
 
   /* --- settings travel with the hero but change nothing in the game --- */
-  const PREFS = {haptics:"boolean", sound:"boolean", music:"boolean", fullscreen:"boolean"};
+  const PREFS = {haptics:"boolean", sound:"boolean", music:"boolean", fullscreen:"boolean", tips:"boolean"};
   function setPrefs(v){
     if (!v || typeof v !== "object") return false;
     for (const k in PREFS) if (typeof v[k] === PREFS[k]) s[k] = v[k];
@@ -463,11 +469,11 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       if (!canDress() || !inBag(c) || !ITEMS[c.id].slot) return false;
       const was = X.kit(s), r = R.equip(s, c.i); if (!r) { say("warn", "Снятым вещам не хватает места в сумке. Освободите одну ячейку."); return true; }
       const {id, prev, off} = r; say("deal", `Вы надеваете ${IREF(id)}${prev ? ` вместо: ${IREF(prev)}` : ""}.`);
-      if (off) say("lore", `${off.slot === "shield" ? "Это оружие держат двумя руками" : "Со щитом такое оружие не удержать"} — ${IREF(off.id)} отправляется в сумку.`); tellGrip(was); return true;
+      if (off) say("lore", `${off.slot === "shield" ? "Это оружие держат двумя руками" : "Со щитом такое оружие не удержать"} — ${IREF(off.id)} отправляется в сумку.`); tellGrip(was); if (armed(ITEMS[id].slot)) tellNote(); return true;
     },
     unequip(c){
       if (!canDress() || !own(s.equip, c.slot) || !s.equip[c.slot]) return false;
-      const was = X.kit(s), id = R.unequip(s, c.slot); if (id) say("deal", `Вы снимаете ${IREF(id)}.`); else say("warn", "Сумка полна — снять не получится."); tellGrip(was); return true;
+      const was = X.kit(s), id = R.unequip(s, c.slot); if (id) say("deal", `Вы снимаете ${IREF(id)}.`); else say("warn", "Сумка полна — снять не получится."); tellGrip(was); if (id && armed(c.slot)) tellNote(); return true;
     },
     drop(c){ const x = inBag(c); if (!x || s.mode === "combat" || s.mode === "dead") return false; s.inv.splice(c.i, 1); say("lore", `Вы оставляете ${IREF(x.id)}${x.n > 1 ? ` (${x.n} шт.)` : ""} на земле.`); return true; },
     sell(c){
@@ -489,8 +495,8 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     toggle:c => byFire(s) && own(s.skills, c.list) && own(X.SKILLS, c.id) && X.toggle(s, c.list, c.id),
     keepSet(c){ if (!byFire(s) || ![0, 1, 2].includes(c.i)) return false; const had = s.sets[c.i]; s.sets[c.i] = X.snapshot(s, had ? had.name : "Комплект " + (c.i + 1)); say("lore", `Комплект «${esc(s.sets[c.i].name)}» записан.`); return true; },
     wearSet(c){
-      if (!byFire(s) || ![0, 1, 2].includes(c.i) || !s.sets[c.i]) return false; const set = s.sets[c.i], gone = X.wear(s, set, !!loc().main);
-      if (!gone) say("warn", "Снятым вещам не хватает места в сумке."); else say("deal", `Вы готовитесь: «${esc(set.name)}».${gone.length ? ` Не нашлось: ${gone.map(id => ITEMS[id].name.toLowerCase()).join(", ")}.` : ""}`); return true;
+      if (!byFire(s) || ![0, 1, 2].includes(c.i) || !s.sets[c.i]) return false; const was = X.kit(s), set = s.sets[c.i], gone = X.wear(s, set, !!loc().main);
+      if (!gone) say("warn", "Снятым вещам не хватает места в сумке."); else say("deal", `Вы готовитесь: «${esc(set.name)}».${gone.length ? ` Не нашлось: ${gone.map(id => ITEMS[id].name.toLowerCase()).join(", ")}.` : ""}`); if (gone && X.kit(s) !== was) tellNote(); return true;
     },
     nameSet(c){ const t = typeof c.name === "string" && c.name.replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202f]/g, "").trim().slice(0, 24); if (!t || ![0, 1, 2].includes(c.i) || !s.sets[c.i]) return false; s.sets[c.i].name = t; return true; },
 

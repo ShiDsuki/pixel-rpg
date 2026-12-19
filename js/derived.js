@@ -7,7 +7,7 @@ const maxHp = () => R.maxHp(state), maxMp = () => R.maxMp(state), atk = () => R.
 const xpNext = () => R.xpNext(state), count = id => R.count(state, id);
 const P = makePath({R, B:BALANCE, PLACES, ASKS, DENS, HAVENS});
 /* the same game the server runs: core/world.js decides, the screen only asks and shows */
-const WORLD = makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS, HAVENS, SIGNS, KITS, TECH, PASS, CALM, B:BALANCE}, {fresh:() => freshState(), test:TEST, bots:true});
+const WORLD = makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS, HAVENS, SIGNS, KITS, NOTES, TECH, PASS, CALM, B:BALANCE}, {fresh:() => freshState(), test:TEST, bots:true});
 const {SEASONS, SHOP, REST_AT, REST_HEAL, ACH, innPrice} = WORLD;
 const loc = () => WORLD.loc(state);
 const season = () => WORLD.season(state), winter = () => WORLD.winter(state), seasonDaysLeft = () => WORLD.daysLeft(state);

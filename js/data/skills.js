@@ -3,6 +3,14 @@
    kit = whose weapon technique it is (first slot); need = what must be in the hands; base = known from the first day;
    learn = how practice teaches it: the mark is given once per won fight, "price" buys the same lesson in the main camp */
 const KITS = {fist:"Без оружия", sword:"Меч, свободная рука", shield:"Меч и щит", great:"Двуручное оружие", dagger:"Кинжал", bow:"Лук"};
+/* what a hero notes down when he first takes up such a weapon; "ready" = the same when the technique of the second part is already prepared */
+const NOTES = {
+  sword:{txt:"«Отвод» парирует обычный удар и сразу отвечает. Тяжёлый удар пробьёт парирование."},
+  shield:{txt:"«Кромкой щита» можно сорвать тяжёлый замах или встретить врага посреди рывка."},
+  great:{txt:"«Полумеч» особенно хорош против врага в броне или с поднятой защитой."},
+  dagger:{txt:"«Подрез» оставляет рану, и рывок её раскроет. Со свободной рукой такой рывок ещё и слабее, а после него можно нанести сильный укол «В щель», когда изучите этот приём."},
+  bow:{txt:"Лук особенно хорош на расстоянии. «Отскок» поможет уйти от удара вблизи, но рывок догонит. Подготовить приём можно у костра.", tech:"stepback", ready:"Лук особенно хорош на расстоянии. Если враг подошёл и замахнулся, поможет «Отскок», но рывок догонит."},
+};
 const TECH = {
   deflect:{name:"Отвод", icon:"sword", kit:"sword", base:true, need:{cls:["sword"], free:true}, desc:"Парирует обычный удар, сразу отвечает и усиливает «Финт» на следующий ход. Тяжёлый удар пробивает отвод."},
   feint:{name:"Финт", icon:"sword", kit:"sword", need:{cls:["sword"], free:true}, desc:"Сильный удар в обход поднятой защиты или сразу после удачного «Отвода». В другое время чуть слабее обычного.", learn:{mark:"deflect", n:5, txt:"Отвести обычный удар", price:120}},
@@ -38,4 +46,4 @@ const CALM = {
   sleeper:{name:"Чуткий сон", icon:"moon", desc:"Ночной гость не ударит первым.", learn:{mark:"night", n:2, txt:"Проспать на привале шесть часов или дольше", price:100}},
   haggle:{name:"Добрый торг", icon:"coins", desc:"Торговец платит за вещи на пятую часть больше.", learn:{mark:"sale", n:10, txt:"Продать вещь торговцу", price:100}},
 };
-if (typeof module === "object") module.exports = {KITS, TECH, PASS, CALM};
+if (typeof module === "object") module.exports = {KITS, NOTES, TECH, PASS, CALM};

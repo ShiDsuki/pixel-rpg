@@ -14,6 +14,7 @@ function showPrefs(was, now){
   const other = k => JSON.stringify(was[k]) !== JSON.stringify(now[k]);
   if (other("sound") || other("vol")) sndApply();
   if (other("mix") || other("sound")) sndAmbient(true);
+  if (other("tips") && state.mode === "combat") renderActions();
   if (other("large")) { document.documentElement.classList.toggle("largeType", now.large); fitScene(); }
   if (other("heroStyle")) { for (const id of ["#hero", "#heroBack", "#heroCamp"]) { const h = $(id); if (h) h._key = null; } renderArena(); }
 }
@@ -148,6 +149,7 @@ function showSettings(){
   const levels=MIX.map(([k,title,hint])=>`<label class="switch mixrow"><span>${title}<small>${hint}</small></span><input type="range" id="mix-${k}" data-mix="${k}" min="0" max="100" step="5" value="${Math.round(mix(k)*100)}"><b>${Math.round(mix(k)*100)}</b></label>`).join("");
   openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon("gear")}</div><div><div class="kind">${esc(state.name)} · уровень ${state.level}</div><h3>Настройки</h3></div></div>
     <label class="switch" for="largeType"><span>Крупный текст</span><input type="checkbox" id="largeType"${document.documentElement.classList.contains("largeType")?" checked":""}></label>
+    <label class="switch" for="tipsToggle"><span>Обучающие подсказки<small>Советы в бою, пока вы осваиваете приёмы</small></span><input type="checkbox" id="tipsToggle"${state.tips !== false ? " checked" : ""}></label>
     <label class="switch" for="pixelToggle"><span>Пиксельный герой</span><input type="checkbox" id="pixelToggle"${state.heroStyle !== "smooth" ? " checked" : ""}></label>
     <label class="switch" for="soundToggle"><span>Звук</span><input type="checkbox" id="soundToggle"${sndOn() ? " checked" : ""}></label>
     <label class="switch" for="musicToggle"><span>Музыка</span><input type="checkbox" id="musicToggle"${state.music !== false ? " checked" : ""}></label>
@@ -174,7 +176,7 @@ function bindSettings(overlay){
       sound:find("#soundToggle").checked, music:find("#musicToggle").checked,
       haptics:find("#hapticsToggle").checked, heroStyle:find("#pixelToggle").checked?"pixel":"smooth",
       vol:Number(find("#volRange").value)/100, fullscreen:full?.checked,
-      large:find("#largeType").checked, season:find("#seasonSel").value||null,
+      large:find("#largeType").checked, tips:find("#tipsToggle").checked, season:find("#seasonSel").value||null,
       mix:Object.fromEntries(MIX.map(([key])=>[key,Number(find("#mix-"+key).value)/100]))
     };
   }
@@ -209,7 +211,7 @@ function bindSettings(overlay){
       if(!open && !ok)return;
       lock(false);
       if(!ok){refresh("Не удалось сменить сезон. Изменения пока не применены.");return;}
-      for(const k of ["sound","music","haptics","vol","heroStyle","mix"]){
+      for(const k of ["sound","music","haptics","vol","heroStyle","mix","tips"]){
         if(JSON.stringify(draft[k])!==JSON.stringify(base[k]))state[k]=draft[k];
       }
       if(draft.large!==base.large){

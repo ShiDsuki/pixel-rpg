@@ -170,12 +170,15 @@ function sideCanvas(w, h, paint){ const c = document.createElement("canvas"); c.
 /* the ground under way: the painted strip is cut into pieces and laid out anew, three screens long, with ruts and
    pebbles on top; the road and the verge below it move each at its own pace */
 function sideGround(S){
-  const {W, H, ctx} = S, gy = SIDE.gy, r = rng(977 + W), set = sideSet(loc().key), top = gy - 3, w = W * 3, P = 16;
+  const {W, H, ctx} = S, gy = SIDE.gy, r = rng(977 + W), set = sideSet(loc().key), land = landFor(), top = gy - 4, w = W * 3, P = 16;
   const strip = (y, h, paint) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
     for (let i = 0; i < w; i += P) x.drawImage(ctx.canvas, (r() * ((W - P) / 4 | 0) | 0) * 4, y, P, h, i, 0, P, h); paint(x); return {img:c, y}; };
   const dot = (x, c, k, px, py, n) => { x.fillStyle = S.c(c, 0, k); x.fillRect(px | 0, py, n, 1); };
+  const green = land ? !land.snow && land.grd : loc().key === "town" && !winter() && ["#4e5a2a", "#7a8a3a"];
+  /* the uppermost row holds only tips of grass: they pass together with the road */
+  const tips = x => { x.clearRect(0, 0, w, 1); if (green) for (let i = 0; i < w; i += 1 + r() * 4 | 0) dot(x, green[r() < .5 ? 0 : 1], .75 + r() * .45, i, 0, 1); };
   SIDE.ground = [
-    {sp:PACE.road, ...strip(top, 6, x => { for (let i = 0; i < w; i += 5 + r() * 9) { const k = r(); dot(x, set.road, k < .5 ? .62 : 1.38, i, 2 + (r() * 3 | 0), 2 + r() * 3 | 0); if (k > .85) dot(x, set.road, .55, i, 4, 2); } })},
+    {sp:PACE.road, ...strip(top, 7, x => { tips(x); for (let i = 0; i < w; i += 5 + r() * 9) { const k = r(); dot(x, set.road, k < .5 ? .62 : 1.38, i, 3 + (r() * 3 | 0), 2 + r() * 3 | 0); if (k > .85) dot(x, set.road, .55, i, 5, 2); } })},
     {sp:PACE.verge, ...strip(gy + 3, H - gy - 3, () => {})},
   ];
 }

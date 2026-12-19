@@ -242,6 +242,44 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
       if (has(s, "grit") && !f.used.grit) { f.used.grit = 1; const n = Math.round(R.maxHp(s) * B.pass.grit); s.hp += n; ev.push({t:"grit", n}); }
     }
   }
+  /* --- learning by doing: one piece of advice at a time, for the move that suits this very moment ---
+     s.lesson = {move: [times advised, times done well]}; enough of either, and the move is not advised any more */
+  const L = B.lesson;
+  function advice(s){
+    const e = s.enemy, f = s.fight; if (s.mode !== "combat" || !e || !f || e.hp <= 0 || e.frozen || s.owes) return null;
+    const p = e.plan, c = cls(s), can = id => prepared(s).includes(id) && !block(s, id), suits = id => can(id) && (hint(s, id) || [])[1];
+    const danger = /^(heavy|rush|shot)$/.test(p), weak = s.hp < R.maxHp(s) * L.weak;
+    if (c === "bow" && !e.far && /^(hit|heavy)$/.test(p) && can("stepback")) return ["stepback", "Разорвите дистанцию"];
+    if (p === "rush" && suits("slash") && free(s)) return ["slash", "«Подрез» ослабит рывок"];
+    if ((danger || p === "close") && suits("rim")) return ["rim", p === "heavy" ? "Сбейте замах щитом" : p === "rush" ? "Остановите рывок щитом" : "Встретьте его щитом"];
+    if (/^(rush|aim)$/.test(p) && suits("legshot")) return ["legshot", p === "aim" ? "Сбейте прицел стрелой" : "Остановите его стрелой"];
+    if (danger && /^(great|bow)$/.test(c) && !weak) return null; /* both hands are busy, the guard is poor: striking gains more */
+    if (danger) return can("bulwark") ? ["bulwark", "Уйдите за щит целиком"] : ["guard", p === "shot" ? "Защита смягчит выстрел" : "Защита смягчит удар"];
+    if (p === "hit" && suits("deflect")) return ["deflect", "«Отвод» отобьёт удар"];
+    if (weak) return null; /* no time to teach attacking */
+    if (suits("gap") && !e.far) return ["gap", "Он открылся: «В щель»!"];
+    if (suits("feint")) return ["feint", p === "guard" ? "«Финт» обойдёт защиту" : "Теперь ударьте «Финтом»"];
+    if (p === "guard") return suits("halfsword") ? ["halfsword", "«Полумеч» пробьёт защиту"] : null;
+    if (suits("aim")) return ["aim", "Удачный миг для выстрела"];
+    if (p === "rest") return ["attack", "Враг открыт: атакуйте"];
+    if (c === "bow") return null;
+    if (p === "aim") return ["attack", "Подойдите и атакуйте"];
+    if (p === "close") return !e.far && suits("windup") ? ["windup", "Успеете занести оружие"] : e.far ? ["attack", "Встретьте его атакой"] : null;
+    return null;
+  }
+  /* the advice for the screen: {id, text}, or null when the move has been learned or the player does not want to be taught */
+  function lesson(s){
+    if (s.tips === false) return null; const a = advice(s); if (!a) return null;
+    const [seen, done] = (s.lesson || {})[a[0]] || [0, 0]; return seen < L.show && done < L.done ? {id:a[0], text:a[1]} : null;
+  }
+  /* before the move: what was advised and whether the moment was right; after the round: what came of it. Counts are kept small */
+  const before = s => ({tip:lesson(s), fit:(advice(s) || [])[0], good:["feint", "gap", "aim", "halfsword"].filter(id => prepared(s).includes(id) && (hint(s, id) || [])[1])});
+  function taught(s, what, b, ev){
+    const id = what.replace("tech:", ""), is = (t, f) => ev.some(v => v.t === t && (!f || f(v))), l = s.lesson = s.lesson || {}, add = (k, i) => { const x = l[k] = l[k] || [0, 0]; x[i] = Math.min(9, x[i] + 1); };
+    if (b.tip) add(b.tip.id, 0);
+    const well = {attack:b.fit === "attack", guard:is("guard") || is("block"), bulwark:is("guard") || is("block"), deflect:is("parry"), rim:is("stop"), legshot:is("stop"), stepback:is("miss", v => v.why === "back"), slash:b.fit === "slash" && is("open")}[id];
+    if (well || b.good.includes(id)) add(id, 1); if (is("strike", v => v.heavy)) add("windup", 1);
+  }
   /* after a victory: what the fight has taught. Enemies far below the record teach nothing */
   function finish(s){
     const f = s.fight, e = s.enemy; s.fight = null; if (!f || !e || e.frontier < s.record - B.practice.range) return [];
@@ -271,6 +309,6 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     Object.assign(s.skills, {first:{...set.first}, others:ok(set.others), pass:ok(set.pass), calm:ok(set.calm)});
     return gone;
   }
-  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, block, hint, move, reply, finish, snapshot, missing, wear};
+  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, lesson, before, taught, block, hint, move, reply, finish, snapshot, missing, wear};
 }
 if (typeof module === "object") module.exports = {makeCombat};
