@@ -1,6 +1,6 @@
 "use strict";
 /* ================= the buttons of a fight ================= */
-let techOpen = false; /* the list of three techniques is on the buttons; opening it costs nothing */
+let techOpen = false; /* legacy reset in play.js */
 const INTENT = {
   hit:["sword", "Обычный удар"], heavy:["swords", "Тяжёлый замах"], rush:["run", "Готовит рывок"], close:["boots", "Подходит ближе"], guard:["shield", "Закрывается"], rest:["star", "Открыт для удара"], aim:["torch", "Целится"], shot:["swords", "Готов выстрелить"],
 };
@@ -9,20 +9,40 @@ function intentHTML(){
   const f = s.fight, extra = [f.windup && "замах готов", !f.windup && f.next > 1 && "ваш удар усилен", f.gust && "порыв ветра", X.hidden(s) && "в тумане"].filter(Boolean)[0];
   return `<div class="intent ${e.frozen ? "" : e.plan}" role="status">${icon(ic)}<span>${own || t}</span><em>${extra ? extra + " · " : ""}${e.far ? "далеко" : "вплотную"}</em></div>`;
 }
-/* what a technique costs and what the moment means for it */
-function techHTML(id){
-  const t = TECH[id], why = X.block(state, id), h = X.hint(state, id), mod = t.spell ? wxMul(id) : 1;
-  const note = why || (mod > 1 ? "Погода усиливает. " : mod < 1 ? "Погода ослабляет. " : "") + (h ? h[0] : t.desc.split(". ")[0].replace(/\.$/, ""));
-  const cost = t.spell ? SPELLS[id].cost + " маны" : id === "bandage" ? "×" + count("bandage") : "";
-  return `<button class="btn tech" data-act="tech:${id}"${why ? " disabled" : ""}>${icon(t.icon)}<span>${t.name}</span><small class="${!why && h && h[1] ? "good" : ""}">${note}</small>${cost ? `<b class="cost">${cost}</b>` : ""}</button>`;
+function compactHint(id, h){
+  if (!h) return "Готово";
+  const [tip,good]=h;
+  if (id==="aim") return good ? "Сильнее вдали" : state.enemy.far ? "Помеха" : "Без бонуса";
+  if (id==="legshot") return good ? state.enemy.plan==="aim" ? "Срыв прицела" : "Остановит" : "Только урон";
+  if (id==="stepback" && good) return "Уйти от удара";
+  if (id==="stepback" && state.enemy.plan==="rush")return "Рывок догонит";
+  if (tip.length<18) return tip;
+  return ({deflect:good?"Отвод удара":"Не поможет",feint:good?"Пробьёт блок":"Слабый удар",rim:"Срыв удара",halfsword:"Сквозь защиту",gap:good?"Есть брешь":"Без бонуса",windup:"Собьют замах",slash:"Уже ранен",rend:"Уже ранен",bulwark:"Нет удара",stepback:"Нет удара"})[id] || "Готово";
+}
+function quickTech(id){
+  if (!id) return '<button class="quick" disabled>Пусто</button>';
+  const t=TECH[id], why=X.block(state,id), h=X.hint(state,id);
+  const n=state.fight.cd[id]||0;
+  const detail=why ? n ? "Ещё "+n+" х." : why.replace("Враг и так далеко","Уже далеко").replace("Враг далеко, щитом не достать","Слишком далеко").replace("Здоровье полное","Полное ОЗ") :
+    t.spell ? SPELLS[id].cost+" маны"+(wxMul(id)>1?" ↑":wxMul(id)<1?" ↓":"") : id==="bandage" ? "Бинты ×"+count(id) : compactHint(id,h);
+  return '<button class="quick" data-act="tech:'+id+'" '+(why?'disabled':'')+'><b>'+t.name+'</b><small class="'+(!why&&h&&h[1]?'good':'')+'">'+detail+'</small></button>';
 }
 function fightHTML(){
-  const s = state, hp = count("hp_potion"), mp = count("mp_potion");
-  if (techOpen) return intentHTML() + X.prepared(s).filter(Boolean).map(techHTML).join("") + BTN("techs", "chev", "Назад", {cls:"back"});
-  let h = intentHTML() + BTN("attack", "swords", "Атака", {cls:"primary"}) + BTN("guard", "shield", "Защита") + `<div class="fight-row">` + BTN("techs", "star", "Приёмы") + BTN("flee", "run", "Сбежать", {dis:s.enemy.boss});
-  const chips = (hp ? CHIP("use:hp_potion", "potion", "Зелье ×" + hp) : "") + (mp ? CHIP("use:mp_potion", "potion", "Мана ×" + mp) : "");
-  return h + chips + "</div>";
+  const s=state;
+  const potion=(id,label)=>BTN("use:"+id,"potion",label+" ×"+count(id),{dis:!count(id)});
+  const ids=X.prepared(s);
+  return '<div class="signal">'+intentHTML()+'<button data-act="techs" aria-label="Подсказки приёмов">?</button></div>'+
+    '<div class="quickbar">'+[0,1,2].map(i=>quickTech(ids[i])).join("")+'</div>'+
+    BTN("attack","swords","Атака",{cls:"primary"})+BTN("guard","shield","Защита")+
+    '<div class="fight-row">'+potion("hp_potion","Жизнь")+potion("mp_potion","Мана")+
+    BTN("flee","run",s.enemy.boss?"Босс · без побега":"Сбежать",{dis:s.enemy.boss})+'</div>';
 }
-Object.assign(ACTIONS, {
-  techs(){ techOpen = !techOpen; renderActions(); const l = $("#log"); l.scrollTop = l.scrollHeight; },
-});
+ACTIONS.techs=()=>{
+  const list=X.prepared(state).filter(Boolean).map(id=>{
+    const t=TECH[id], h=X.hint(state,id), why=X.block(state,id);
+    const cost=t.spell ? " · "+SPELLS[id].cost+" маны" : "";
+    const cd=BALANCE.tech[id]?.cd;
+    return '<div class="quest"><b>'+icon(t.icon)+t.name+cost+'</b><p>'+t.desc+(cd?" Отдых "+cd+" х.":"")+'</p><p><em>'+(why || (h && h[0]) || "Готово")+'</em></p></div>';
+  }).join("");
+  openSheet(sheetHead("swords","Просмотр не тратит ход","Приёмы")+list,[]);
+};

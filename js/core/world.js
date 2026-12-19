@@ -439,7 +439,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     answer(c){
       const r = typeof c.opt === "string" && P.answer(s, c.opt, d); if (!r) return false;
       if (r.say) say("lore", r.say); if (s.ask) tellAsk();
-      if (r.id.startsWith("welcome") && s.lantern) { say("title", "Вы получили фонарь", {icon:"torch", mood:"good"}); say("lore", "Нажмите «Выйти в путь», чтобы отправиться на первый рубеж. Фонарь всегда под рукой: его кнопка внизу, рядом с дневником. В сумке лежит щит. Наденьте его во вкладке «Персонаж», если хотите драться осторожнее: у щита свои приёмы."); haptic("good"); }
+      if (r.id.startsWith("welcome") && s.lantern) { say("title", "Вы получили фонарь", {icon:"torch", mood:"good"}); say("lore", "Нажмите «Выйти в путь», чтобы отправиться на первый рубеж. Фонарь всегда под рукой: его кнопка внизу, рядом с дневником. В сумке лежит щит. Наденьте его в разделе «Герой», если хотите драться осторожнее: у щита свои приёмы."); haptic("good"); }
       if (r.cost) { snd("gold"); say("loot", `Золото: ${N("−" + r.cost, "gold")}.${r.bought ? ` В сумке: ${IREF(r.bought)}.` : ""}`); }
       if (r.coins) { s.gold += r.coins; s.stats.gold += r.coins; snd("gold"); say("loot", `Золото ${N("+" + r.coins, "gold")}.`); }
       if (r.sign) say("loot", `Памятка в дневнике: ${SIGNS[r.sign].name.toLowerCase()}.`);

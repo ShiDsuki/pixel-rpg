@@ -55,7 +55,7 @@ const low = t => t[0].toLowerCase() + t.slice(1), L_GATE = p => { const G = PLAC
 Object.assign(ACTIONS, {
   onward(){
     const p = state.place; if (!p || !p.found) return;
-    if (!p.open) return openSheet(sheetHead("map", `${loc().name} · рубеж ${p.frontier}`, "Путь дальше") + `<p>${loc().way}</p><p class="note">${loc().gate.shut}</p><p>Что можно сделать: ${P.ways(state).map(w => low(w.label)).join(", ") || "осмотреться"}${p.den && PLACES[p.kind].dens && DENS[p.den.id].opens && !p.den.done ? ". Говорят, помочь может и тот, кто стучит внизу" : ""}.</p>`, [{label:"Понятно", fn:() => {}}]);
+    if (!p.open) return openSheet(sheetHead("map", `${loc().name} · рубеж ${p.frontier}`, "Путь дальше") + `<p>${loc().way}</p><p class="note">${loc().gate.shut}</p><p>Что можно сделать: ${P.ways(state).map(w => low(w.label)).join(", ") || "осмотреться"}${p.den && PLACES[p.kind].dens && DENS[p.den.id].opens && !p.den.done ? ". Говорят, помочь может и тот, кто стучит внизу" : ""}.</p>`, []);
     openSheet(sheetHead("map", `${loc().name} · рубеж ${p.frontier}`, "Путь дальше") + `<p>Дорога открыта. Впереди рубеж ${p.frontier + 1}${p.frontier + 1 > state.record ? ", там вы ещё не были" : ""}. Можно остаться и ещё поискать добычу: путь никуда не денется.</p>${leaveNote(p)}`,
       [{label:"Идти дальше", icon:"torch", cls:"primary", fn:() => send({k:"onward"})}, {label:"Остаться", fn:() => {}}]);
   },

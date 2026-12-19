@@ -48,17 +48,19 @@ function renderBook(turn){
     book.querySelectorAll(".ribbon").forEach(r => r.setAttribute("aria-selected", String(r.dataset.jtab === t)));
     pages.innerHTML = sp ? `<section class="page">${left}</section><section class="page">${right}</section>` : `<section class="page">${single}</section>`;
     [...pages.children].forEach((p, i) => { if (keep[i]) p.scrollTop = keep[i]; });
+    mobileBook();
     pages.querySelectorAll("canvas[data-beast]").forEach(inkPortrait);
     return;
   }
   root.innerHTML = `<div class="book-ov" id="bookOv"><div class="book${sp ? " spread" : ""}" role="dialog" aria-modal="true" aria-label="Дневник странника">
     <nav class="ribbons" role="tablist">${BOOK_TABS.map(([k, ic, n, c]) => `<button class="ribbon" role="tab" aria-selected="${k === t}" aria-label="${n}" title="${n}" data-jtab="${k}" style="--rb:${c}">${icon(ic)}</button>`).join("")}</nav>
-    <button class="book-x" data-jclose aria-label="Закрыть дневник">×</button>
+    <button type="button" class="book-x" data-jclose aria-label="Закрыть дневник">${closeMark}</button>
     <span class="bk-c tl"></span><span class="bk-c tr"></span><span class="bk-c bl"></span><span class="bk-c br"></span>
     <div class="pages">${sp ? `<section class="page">${left}</section><section class="page">${right}</section>` : `<section class="page">${single}</section>`}</div>
   </div></div>`;
   root.querySelectorAll("canvas[data-beast]").forEach(inkPortrait);
   $("#bookOv").addEventListener("click", bookClick);
+  mobileBook();
   requestAnimationFrame(() => { const b = $("#bookOv .book"); if (b) b.classList.add("live"); });
 }
 /* a page turn: a copy of the old spread lies on top and peels away in a few hard steps */
@@ -126,7 +128,7 @@ function pageQuests(){
 function pageBeasts(){
   const s = state, keys = Object.keys(ENEMIES), known = keys.filter(k => s.seen[k]).length;
   if (bookWide() && BOOK.sel == null) BOOK.sel = keys.find(k => s.seen[k]) || keys[0];
-  const rows = keys.map(k => { const seen = s.seen[k], e = ENEMIES[k];
+  const rows = keys.sort((a,b) => !!s.seen[b] - !!s.seen[a]).map(k => { const seen = s.seen[k], e = ENEMIES[k];
     return `<button class="jrow${BOOK.sel === k ? " on" : ""}${seen ? "" : " unk"}" data-jsel="${k}"><i class="gem ${e.boss ? "g-boss" : seen ? "g-act" : "g-past"}"></i><span><b>${seen ? e.name : "???"}</b><small>${seen ? habitat(k).join(", ") : "Ещё не встречено"}</small></span><em>${s.kills[k] ? "×" + s.kills[k] : ""}</em></button>`; }).join("");
   const left = `<h2 class="pg-h">Бестиарий</h2>${jOrn()}<p class="jsub">Встречено существ: ${known} из ${keys.length}</p>${rows}`;
   const k = BOOK.sel;

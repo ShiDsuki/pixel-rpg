@@ -9,15 +9,15 @@ function busyWhy(){
 const strength = n => { const e = R.makeEnemy({...state, weather:"clear"}, "bandit", n); return `Враги здесь: около ${e.max} здоровья, обычный удар около ${Math.round(e.atk * BALANCE.fight.blow.hit)} до брони.`; };
 function showLantern(tab){
   const s = state, p = s.place, max = p ? p.frontier - 1 : P.reach(s);
-  if (tab) LAMP.tab = tab; else { LAMP.tab = "out"; LAMP.n = p ? max : Math.min(max, s.lastFrontier || 1); }
+  if (tab) LAMP.tab = tab; else { LAMP.tab = p && max < 1 ? "fires" : "out"; LAMP.n = p ? max : Math.min(max, s.lastFrontier || 1); }
   LAMP.n = Math.max(1, Math.min(LAMP.n, max));
   const T = BALANCE.path.road, why = busyWhy() || (s.lantern ? "" : ROAD_WHY.lantern), n = LAMP.n;
-  const tabs = `<div class="lamp-tabs">${[["fires", "fire", "Знакомые огни"], ["out", "torch", p ? "Отойти ближе к огню" : "Выйти в путь"], ["notes", "scroll", "Записи о местах"]].map(([k, ic, t]) => `<button class="btn${LAMP.tab === k ? " primary" : ""}" data-lamp="${k}">${icon(ic)}<span>${t}</span></button>`).join("")}</div>`;
+  const tabs = `<div class="lamp-tabs">${[["fires", "fire", "Огни"], ...(!p || max >= 1 ? [["out", "torch", p ? "Ближе к огню" : "Рубежи"]] : []), ["notes", "scroll", "Места"]].map(([k, ic, t]) => `<button class="btn${LAMP.tab === k ? " primary" : ""}" data-lamp="${k}">${icon(ic)}<span>${t}</span></button>`).join("")}</div>`;
   let body = why ? `<p class="note">${why}</p>` : "";
   if (LAMP.tab === "fires") {
     const row = (name, txt, btn) => `<div class="quest"><b>${icon("fire")}${name}</b>${btn}<p>${txt}</p></div>`;
-    body += row("Главный лагерь", "Костёр, сундук, торговец и кузнец. Рядом рубежи 1–9. По дороге одна или две встречи.", s.loc === "camp" ? `<button class="btn" disabled><span>Вы здесь</span></button>` : `<button class="btn" data-home${why ? " disabled" : ""}><span>${T.home} с</span></button>`);
-    for (const f of s.fires) body += row(f.name, `${HAVENS[f.kind].about} Рядом рубеж ${f.frontier}, от него и встречи по дороге.`, s.haven === f.id ? `<button class="btn" disabled><span>Вы здесь</span></button>` : `<button class="btn" data-fire="${f.id}"${why ? " disabled" : ""}><span>${T.home} с</span></button>`);
+    body += row("Главный лагерь", "Костёр, сундук, торговец и кузнец. Рядом рубежи 1–9. По дороге одна или две встречи.", s.loc === "camp" ? `<button class="btn" disabled><span>Вы здесь</span></button>` : `<button class="btn" data-home${why ? " disabled" : ""}><span>Идти · ${T.home} с</span></button>`);
+    for (const f of s.fires) body += row(f.name, `${HAVENS[f.kind].about} Рядом рубеж ${f.frontier}, от него и встречи по дороге.`, s.haven === f.id ? `<button class="btn" disabled><span>Вы здесь</span></button>` : `<button class="btn" data-fire="${f.id}"${why ? " disabled" : ""}><span>Идти · ${T.home} с</span></button>`);
     for (const h of P.hearths(s).reverse()) body += row(`Путевой очаг ${h}`, `Отсюда расходятся дороги к рубежам ${h}–${h + BALANCE.path.hearthEvery - 1}.`, `<button class="btn" data-hearth="${h}"${h > max ? " disabled" : ""}><span>Выбрать</span></button>`);
     body += `<p class="note">Следующий очаг загорится сам, когда вы впервые войдёте на рубеж ${P.hearthFor(s.record) + BALANCE.path.hearthEvery}.</p>`;
   } else if (p && max < 1) body += `<p>Ближе к огню только сам лагерь. Откройте «Знакомые огни», чтобы вернуться к нему.</p>`;
@@ -26,7 +26,7 @@ function showLantern(tab){
     body += `<div class="lamp-pick">${set(n - 1, "−")}<b>Рубеж ${n}</b>${set(n + 1, "+")}</div><div class="lamp-quick">${set(1, "Первый")}${set(Math.max(1, n - 10), "−10")}${set(Math.min(max, n + 10), "+10")}${set(max, p ? "Соседний" : "Рекорд")}</div>
       <p>${strength(n)} Место будет новым, каким именно, заранее не узнать. Дорога ${s.record ? T.out : T.first} с${s.record ? ", возможна одна встреча" : ""}.</p>`;
   }
-  const buttons = [{label:"Закрыть", fn:() => {}}];
+  const buttons = [];
   if (LAMP.tab === "out" && !(p && max < 1)) buttons.unshift({label:p ? "Отойти" : "Выйти", icon:"torch", cls:"primary", dis:!!why, fn:() => { setTimeout(() => askRoad({n}), 0); }});
   openSheet(sheetHead("torch", `${loc().name} · ${whereLine()}`, "Фонарь") + tabs + body, buttons, ev => {
     const q = sel => { const b = ev.target.closest(sel); return b && !b.disabled ? b : null; };
@@ -43,7 +43,7 @@ function showLantern(tab){
 function askRoad(to){
   const p = state.place; if (!p) return closeSheet(), setOut(to);
   openSheet(sheetHead("torch", "Фонарь", to.camp ? "Вернуться к главному огню" : to.fire ? "Отправиться к знакомому огню" : `Отойти на рубеж ${to.n}`) + leaveNote(p) + `<p class="note">Рекорд останется при вас: рубеж ${state.record}.${to.camp || to.fire ? ` Дорога займёт ${BALANCE.path.road.home} секунд, бой её приостановит.` : ""}</p>`,
-    [{label:"В дорогу", icon:"torch", cls:"primary", fn:() => setOut(to)}, {label:"Передумать", fn:() => {}}]);
+    [{label:"В дорогу", icon:"torch", cls:"primary", fn:() => setOut(to)}]);
 }
 function setOut(to){
   const s = state, why = P.roadBlock(s, to);
@@ -56,7 +56,7 @@ function showChest(){
   const s = state, redraw = () => { const sh = $("#ov .sheet"); if (!sh) return; const top = sh.scrollTop; showChest(); $("#ov .sheet").scrollTop = top; };
   const row = (x, i, act, t) => { const it = ITEMS[x.id]; return `<div class="quest"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name}${x.n > 1 ? " ×" + x.n : ""}</b><button class="btn" data-${act}="${i}"><span>${t}</span></button></div>`; };
   openSheet(sheetHead("chest", `Занято ${s.chest.length} из ${BALANCE.chest}`, "Сундук") + `<h4>В сундуке</h4>` + (s.chest.map((x, i) => row(x, i, "fetch", "Взять")).join("") || `<p class="note">Пусто. Здесь вещи в безопасности, даже если вам не повезёт в пути.</p>`)
-    + `<h4>В сумке · ${s.inv.length} из ${BALANCE.bag}</h4>` + (s.inv.map((x, i) => row(x, i, "store", "Убрать")).join("") || `<p class="note">Сумка пуста.</p>`), [{label:"Закрыть", fn:() => {}}], ev => {
+    + `<h4>В сумке · ${s.inv.length} из ${BALANCE.bag}</h4>` + (s.inv.map((x, i) => row(x, i, "store", "Убрать")).join("") || `<p class="note">Сумка пуста.</p>`), [], ev => {
     const a = ev.target.closest("[data-fetch]"), b = ev.target.closest("[data-store]"); if (!a && !b) return false;
     const i = +(a ? a.dataset.fetch : b.dataset.store), x = (a ? s.chest : s.inv)[i]; if (!x) return true;
     send({k:a ? "fetch" : "store", i, id:x.id}, ok => {
@@ -71,7 +71,7 @@ function showChest(){
 function showTest(){
   const s = state, t = s.test || {}, put = (act, b, p) => `<div class="quest"><b>${b}</b><button class="btn" data-t="${act}"><span>Включить</span></button><p>${p}</p></div>`;
   openSheet(sheetHead("gear", `Время ×${t.speed || 1}${t.find ? " · путь найдётся" : ""}`, "Проверка") + put("slow", "Обычное время", "Как у игроков.") + put("fast", "Время ×10", "Действия и дороги, начатые после этого, идут в десять раз быстрее.")
-    + put("find", "Найти путь", "Ближайшее исследование найдёт путь наверняка. Один раз.") + put("nine", "Начать у рубежа 9", "Рекорд станет 9, герой окажется на новом месте девятого рубежа.") + Object.keys(PLACES).filter(k => PLACES[k].wild).map(k => put(k, PLACES[k].name, "Сразу оказаться в таком месте.")).join(""), [{label:"Закрыть", fn:() => {}}], ev => {
+    + put("find", "Найти путь", "Ближайшее исследование найдёт путь наверняка. Один раз.") + put("nine", "Начать у рубежа 9", "Рекорд станет 9, герой окажется на новом месте девятого рубежа.") + Object.keys(PLACES).filter(k => PLACES[k].wild).map(k => put(k, PLACES[k].name, "Сразу оказаться в таком месте.")).join(""), [], ev => {
     const b = ev.target.closest("[data-t]"); if (!b) return false;
     const what = b.dataset.t; const move = !/slow|fast|find/.test(what); if (move) closeSheet();
     send({k:"test", what}, move ? null : again(showTest)); return true;

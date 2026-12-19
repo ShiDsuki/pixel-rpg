@@ -34,15 +34,14 @@ function prepSets(){
       <p>${x ? `${w ? ITEMS[w].name : "Без оружия"}${x.equip.shield ? `, ${ITEMS[x.equip.shield].name.toLowerCase()}` : ""}. Приёмы: ${x.others.map(id => TECH[id].name.toLowerCase()).join(", ") || "нет"}.${gone.length ? ` <em>Нет под рукой: ${gone.map(id => ITEMS[id].name.toLowerCase()).join(", ")}.</em>` : ""}` : "Пусто. «Записать» сохранит то, что на вас сейчас."}</p></div>`;
   }).join("");
 }
-function showPrep(tab){
+function prepContent(tab){
   const s = state; if (tab) PREP.tab = tab;
-  const old = $("#ov .sheet"), top = old && !tab ? old.scrollTop : 0, can = byFire();
-  const tabs = `<div class="lamp-tabs">${[["tech", "swords", "Приёмы"], ["skills", "star", "Навыки"], ["sets", "armor", "Комплекты"]].map(([k, ic, t]) => `<button class="btn${PREP.tab === k ? " primary" : ""}" data-prep-tab="${k}">${icon(ic)}<span>${t}</span></button>`).join("")}</div>`;
-  const note = can ? loc().main && PREP.tab !== "sets" ? `<p class="note">У вас ${s.gold} золота. Наставник у костра учит за плату, а практика учит сама.</p>` : "" : `<p class="note">Менять подготовку можно у огня: в главном лагере или на привале.</p>`;
-  openSheet(sheetHead("swords", KITS[X.kit(s)], "Подготовка") + tabs + note + {tech:prepTech, skills:prepSkills, sets:prepSets}[PREP.tab](), [{label:"Готово", fn:() => {}}], ev => {
+  const can = byFire();
+  const note = can ? loc().main && PREP.tab !== "sets" ? `<p class="note">У вас ${s.gold} золота. Наставник у костра учит за плату, а практика учит сама.</p>` : "" : `<p class="note">Для смены приёмов и навыков нужен привал или огонь поселения.</p>`;
+  return {html:note + {tech:prepTech, skills:prepSkills, sets:prepSets}[PREP.tab](), handle:ev => {
     const q = k => { const b = ev.target.closest(`[data-${k}]`); return b && !b.disabled ? b.getAttribute("data-" + k) : null; };
     let v;
-    if (v = q("prep-tab")) { showPrep(v); return true; }
+
     if (!byFire()) return false;
     let cmd = null;
     if (v = q("lesson")) cmd = {k:"lesson", id:v};
@@ -53,11 +52,10 @@ function showPrep(tab){
     else if (v = q("keep")) cmd = {k:"keepSet", i:+v};
     else if (v = q("wear")) cmd = {k:"wearSet", i:+v};
     if (!cmd) return false;
-    snd("click"); send(cmd, again(showPrep)); return true;
-  });
-  const sh = $("#ov .sheet"); if (sh) sh.scrollTop = top;
-  document.querySelectorAll("#ov [data-name]").forEach(el => el.addEventListener("change", () => send({k:"nameSet", i:+el.dataset.name, name:el.value})));
+    snd("click"); send(cmd); return true;
+  }};
 }
+function showPrep(tab){ openHero(tab || "tech"); }
 
 /* --- the smith --- */
 function showSmith(){
@@ -67,7 +65,7 @@ function showSmith(){
     const it = ITEMS[id], n = R.forged(s, id), full = n >= max, p = R.forgePrice(s, id), on = Object.values(s.equip).includes(id);
     return `<div class="quest${on ? " on" : ""}"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name}${n ? " +" + n : ""}</b>${full ? `<span class="q-prog">пока предел</span>` : `<button class="btn" data-forge="${id}"${s.gold < p ? " disabled" : ""}>${icon("coins")}<span>${p}</span></button>`}<p>${R.forgeKind(id) === "atk" ? "Атака" : "Защита"} ${(it.atk && R.forgeKind(id) === "atk" ? it.atk : it.def || 0) + n}${full ? "" : ` → ${(it.atk && R.forgeKind(id) === "atk" ? it.atk : it.def || 0) + n + 1}`}${on ? " · надето" : ""}</p></div>`;
   }).join("");
-  openSheet(sheetHead("axe", `У вас ${s.gold} золота`, "Кузнец") + `<p>«Вещь помнит руку, — говорит кузнец. — Доброе оружие можно править хоть всю жизнь».</p><p class="note">Сейчас кузнец улучшает вещи до +${max}. Следующая ступень откроется на рубеже ${(max - BALANCE.forge.start + 1) * BALANCE.forge.every}.</p>${rows || `<p class="note">Нечего улучшать.</p>`}`, [{label:"Уйти", fn:() => {}}], ev => {
+  openSheet(sheetHead("axe", `У вас ${s.gold} золота`, "Кузнец") + `<p>«Вещь помнит руку, — говорит кузнец. — Доброе оружие можно править хоть всю жизнь».</p><p class="note">Сейчас кузнец улучшает вещи до +${max}. Следующая ступень откроется на рубеже ${(max - BALANCE.forge.start + 1) * BALANCE.forge.every}.</p>${rows || `<p class="note">Нечего улучшать.</p>`}`, [], ev => {
     const b = ev.target.closest("[data-forge]"); if (!b || b.disabled) return false;
     send({k:"forge", id:b.dataset.forge}, again(showSmith)); return true;
   });

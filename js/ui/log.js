@@ -21,10 +21,15 @@ function msgHTML(m){
 }
 function appendMsg(m){
   const tab = m.t === "chat" ? "chat" : "events", log = $(tab === "chat" ? "#chatLog" : "#log");
+  const key = "#" + log.id;
+  const reading = !STICK[key] && log.scrollHeight - log.scrollTop - log.clientHeight > 8;
   log.insertAdjacentHTML("beforeend", msgHTML(m));
   while (log.children.length > 80) log.firstElementChild.remove();
-  STICK[tab === "chat" ? "#chatLog" : "#log"] = true;
-  requestAnimationFrame(() => log.scrollTo({top: log.scrollHeight, behavior: "smooth"}));
+  if (!reading || m.me) {
+    STICK[key] = true;
+    requestAnimationFrame(() => { if (STICK[key]) log.scrollTop = log.scrollHeight; });
+  }
+  requestAnimationFrame(syncEnd);
   if ((state.logTab || "events") !== tab && !m.me) { UI.unread[tab]++; renderLtabs(); }
 }
 function renderLog(){
@@ -48,5 +53,5 @@ function renderLtabs(){
 }
 function setLogTab(t){
   state.logTab = t; UI.unread[t] = 0; renderLtabs();
-  const l = $(t === "chat" ? "#chatLog" : "#log"); l.scrollTop = l.scrollHeight; save();
+  const l = $(t === "chat" ? "#chatLog" : "#log"); STICK["#" + l.id] = true; l.scrollTop = l.scrollHeight; syncEnd(); fitScene(); save();
 }

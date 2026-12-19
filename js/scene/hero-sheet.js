@@ -78,7 +78,7 @@ function showLook(){
   const sw = (list, kind) => `<div class="swatches">${list.map(([n, c]) => `<button class="sw${(cur[kind] || list[0][1]) === c ? " on" : ""}" data-${kind}="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join("")}</div>`;
   openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon("hood")}</div><div><div class="kind">${esc(state.name)}</div><h3>Внешний вид</h3></div></div>
     <div class="look-lbl">Капюшон</div>${sw(LOOK_HOOD, "hood")}<div class="look-lbl">Плащ</div>${sw(LOOK_CLOAK, "cloak")}
-    <p class="note">Цвет клинка зависит от оружия в руках: ржавый, железный, костяной.</p>`, [{label:"Готово", fn:() => {}}]);
+    <p class="note">Цвет клинка зависит от оружия в руках: ржавый, железный, костяной.</p>`, []);
   $("#ov").addEventListener("click", ev => {
     const b = ev.target.closest(".sw"); if (!b) return;
     state.look = {...(state.look || {}), ...(b.dataset.hood ? {hood:b.dataset.hood} : {cloak:b.dataset.cloak})};

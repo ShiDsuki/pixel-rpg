@@ -30,7 +30,7 @@ function renderArena(){
   $("#hero").classList.toggle("down", s.mode === "dead");
   const W = wx(), L = loc(), wIcon = wxKey() === "clear" && s.time !== 3 ? "sun" : W.icon;
   const rest = Math.ceil(restLeft() / 60000), inn = s.inn && L.town;
-  $("#plateL").innerHTML = `<span class="sub">${L.name}${inn ? " · трактир" : ""}</span><b>${esc(s.name)}</b><span class="sub">${whereLine()}</span><button class="wx-chip" data-wx-info aria-label="Погода: ${W.name}">${icon(wIcon)}${phase().name} · ${hhmm(gameHour())} · ${W.name}</button>${L.stub ? `<span class="tag">рисунок: ${L.stub}</span>` : ""}${rest ? `<span class="buff" title="Бонус за отдых в трактире">${icon("star")}+5% опыта · ${rest} мин</span>` : ""}`;
+  $("#plateL").innerHTML = `<div><b>${L.name}${inn ? " · трактир" : ""}</b><span class="sub">${whereLine()}</span></div><button class="wx-chip" data-wx-info aria-label="Погода: ${W.name}">${icon(wIcon)}<span>${hhmm(gameHour())}<small>${W.name}</small></span></button>${TEST && L.stub ? `<span class="tag">рисунок: ${L.stub}</span>` : ""}${rest ? `<span class="buff">${icon("star")}+5% опыта · ${rest} мин</span>` : ""}`;
   const sc = $("#sleepClock"); sc.hidden = !(s.sleeping && (inn || L.haven || atFire()));
   if (!sc.hidden) sc.innerHTML = `<b>${hhmm(gameHour())}</b><span>сон до ${hhmm(s.restTo ?? 7)}</span>`;
   if (fight) {
@@ -44,7 +44,7 @@ function renderArena(){
     $("#foeHpBar").style.width = Math.max(0, e.hp / e.max * 100) + "%";
     $("#foeHpNum").textContent = `${Math.max(0, e.hp)} / ${e.max}`;
     if (fight) ar.classList.toggle("near", !e.far);
-    $("#foeTag").textContent = e.frozen ? "скован льдом" : e.bleed ? "истекает кровью" : ENEMIES[e.key].elite ? "элита" : ENEMIES[e.key].stub ? "рисунок: " + ENEMIES[e.key].stub : "";
+    $("#foeTag").textContent = e.frozen ? "скован льдом" : e.bleed ? "истекает кровью" : ENEMIES[e.key].elite ? "элита" : TEST && ENEMIES[e.key].stub ? "рисунок: " + ENEMIES[e.key].stub : "";
     $("#foeFig").classList.toggle("frozen", !!e.frozen);
   } else {
     const f = $("#foeFig");

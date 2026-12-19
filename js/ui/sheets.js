@@ -1,18 +1,30 @@
 "use strict";
 /* ================= bottom sheet ================= */
-function closeSheet(){ $("#overlayRoot").innerHTML = ""; }
+/* All user exits share a guard. Forced world transitions can still show a fight. */
+function requestSheetClose(){
+  const active=$("#ov");
+  if (active?.onDismiss) return active.onDismiss();
+  closeSheet();
+}
+function closeSheet(){
+  $("#overlayRoot").replaceChildren();
+  $("#app").inert = false;
+  mobileNav();
+}
 function openSheet(html, buttons, onClick){
   const root = $("#overlayRoot");
-  root.innerHTML = `<div class="overlay" id="ov"><div class="frame sheet" role="dialog" aria-modal="true">${html}<div class="row">${buttons.map((b, i) => `<button class="btn${b.cls ? " " + b.cls : ""}" data-i="${i}"${b.dis ? " disabled" : ""}>${b.icon ? icon(b.icon) : ""}<span>${b.label}</span></button>`).join("")}</div></div></div>`;
+  const footer = buttons.length ? `<div class="row">${buttons.map((b, i) => `<button class="btn${b.cls ? " " + b.cls : ""}" data-i="${i}"${b.dis ? " disabled" : ""}>${b.icon ? icon(b.icon) : ""}<span>${b.label}</span></button>`).join("")}</div>` : "";
+  root.innerHTML = `<div class="overlay" id="ov"><div class="frame sheet" role="dialog" aria-modal="true">${html}${footer}</div></div>`;
   decorate(root);
+  prepareDialog();
   $("#ov").addEventListener("click", ev => {
-    if (ev.target.id === "ov") return closeSheet();
+    if (ev.target.id === "ov") return requestSheetClose();
     if (onClick && onClick(ev)) return;
     const b = ev.target.closest("[data-i]"); if (!b) return;
     const keep = buttons[+b.dataset.i].fn();
     if (!keep) closeSheet();
   });
-  const first = root.querySelector(".btn:not(:disabled)"); first && first.focus({preventScroll:true});
+  const first = root.querySelector(".ux-close"); first && first.focus({preventScroll:true});
 }
 function itemProps(it){
   const p = [], id = Object.keys(ITEMS).find(k => ITEMS[k] === it), up = R.forged(state, id), k = up && R.forgeKind(id);
@@ -35,25 +47,27 @@ function itemHead(it, extra){ return `<div class="sheet-head"><div class="sheet-
 function showInvItem(i){
   const x = state.inv[i]; if (!x) return;
   const it = ITEMS[x.id], inCombat = state.mode === "combat", btns = [];
-  let note = "";
+  const trial=compareItem(x.id);
+  let note = trial.html;
   if (it.slot) {
-    btns.push({label:"Надеть", icon:"armor", cls:"primary", dis:inCombat, fn:() => send({k:"equip", i, id:x.id})});
+    btns.push({label:"Надеть", icon:"armor", cls:"primary", dis:inCombat || state.sleeping || trial.full, fn:() => send({k:"equip", i, id:x.id})});
     if (inCombat) note = `<p class="note">В бою переодеться не получится.</p>`;
   }
-  if (it.use) btns.push({label:it.use === "learn" ? "Прочитать" : "Выпить", icon:it.icon, cls:"primary", dis:state.mode === "dead", fn:() => send({k:"use", id:x.id})});
-  if (WORLD.inTown(state)) { const p = sellPrice(x.id); btns.push({label:`Продать · ${p}`, icon:"coins", fn:() => send({k:"sell", i, id:x.id})}); }
-  let confirmDrop = false;
+  if (it.use) btns.push({label:it.use === "learn" ? "Прочитать" : "Выпить", icon:it.icon, cls:"primary", dis:state.mode === "dead" || state.sleeping, fn:() => send({k:"use", id:x.id})});
+  if (WORLD.shopAt(state)) btns.push({label:"К торговцу", icon:"coins",fn:()=>{showShop("sell");return true;}});
+  let confirmDrop = null;
   btns.push({label:"Выбросить", fn:() => {
-    if (!confirmDrop) { confirmDrop = true; const b = document.querySelector(`#ov [data-i="${btns.length - 1}"] span`); b.textContent = "Точно выбросить?"; b.parentElement.classList.add("danger"); return true; }
+    if (confirmDrop === null) { confirmDrop = performance.now(); const b = document.querySelector(`#ov [data-i="${btns.length - 1}"] span`); b.textContent = "Точно выбросить?"; b.parentElement.classList.add("danger"); return true; }
+    if(performance.now()-confirmDrop<300)return true;
     send({k:"drop", i, id:x.id});
   }});
   openSheet(itemHead(it, x.n > 1 ? ` · ${x.n} шт.` : "") + note, btns);
 }
 function showSlot(k){
   const id = state.equip[k];
-  if (!id) { openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon(SLOTS[k].icon)}</div><div><div class="kind">Пустой слот</div><h3>${SLOTS[k].name}</h3></div></div><p>Откройте предмет в инвентаре и нажмите «Надеть».</p>`, [{label:"Понятно", fn:() => {}}]); return; }
+  if (!id) { openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon(SLOTS[k].icon)}</div><div><div class="kind">Пустой слот</div><h3>${SLOTS[k].name}</h3></div></div><p>Откройте предмет в инвентаре и нажмите «Надеть».</p>`, []); return; }
   const it = ITEMS[id], inCombat = state.mode === "combat";
-  openSheet(itemHead(it, " · надето") + (inCombat ? `<p class="note">В бою снять не получится.</p>` : ""), [{label:"Снять", dis:inCombat, fn:() => send({k:"unequip", slot:k})}, {label:"Закрыть", fn:() => {}}]);
+  openSheet(itemHead(it, " · надето") + (inCombat ? `<p class="note">В бою снять не получится.</p>` : state.sleeping ? "<p>Сначала проснитесь.</p>" : state.inv.length >= BALANCE.bag ? "<p>Сначала освободите место в сумке.</p>" : ""), [{label:"Снять", dis:inCombat || state.sleeping || state.inv.length >= BALANCE.bag, fn:() => send({k:"unequip", slot:k})}]);
 }
 function sheetHead(ic, kind, title){ return `<div class="sheet-head"><div class="sheet-icon">${icon(ic)}</div><div><div class="kind">${kind}</div><h3>${title}</h3></div></div>`; }
 function questRow(q, btn){ return `<div class="quest"><b>${q.title}</b>${btn || `<span class="q-prog">${q.done ? "выполнено" : q.have + " / " + q.n}</span>`}<p>${q.desc} Награда: ${q.gold} золота, ${q.xp} опыта.</p></div>`; }
@@ -62,73 +76,179 @@ function showBoard(inTown){
   let h = sheetHead("scroll", inTown ? "Главный лагерь" : `${loc().name} · ${phase().name.toLowerCase()}`, inTown ? "Доска заданий" : "Журнал странника");
   h += `<h4>Взятые задания</h4>` + (s.quests.length ? s.quests.map(q => questRow(q)).join("") : `<p class="note">Пока ничего.${inTown ? "" : " Задания висят на доске в главном лагере."}</p>`);
   if (inTown) h += `<h4>На доске</h4>` + (s.offers.length ? s.offers.map(q => questRow(q, `<button class="btn" data-take="${q.id}"${s.quests.length >= 3 ? " disabled" : ""}><span>Взять</span></button>`)).join("") + (s.quests.length >= 3 ? `<p class="note">Больше трёх заданий разом не унести.</p>` : "") : `<p class="note">Доска пуста. Загляните, когда вернётесь из похода.</p>`);
-  openSheet(h, [{label:"Закрыть", fn:() => {}}], ev => {
+  openSheet(h, [], ev => {
     const b = ev.target.closest("[data-take]"); if (!b || b.disabled) return false;
     send({k:"takeQuest", id:+b.dataset.take}, again(() => showBoard(true))); return true;
   });
 }
-function showShop(){
-  const s = state;
-  const rows = Object.entries(WORLD.shopAt(s) || {}).map(([id, p]) => { const it = ITEMS[id]; return `<div class="quest"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name}</b><button class="btn" data-buy="${id}"${s.gold < p ? " disabled" : ""}>${icon("coins")}<span>${p}</span></button><p>${it.desc}</p></div>`; }).join("");
-  openSheet(sheetHead("coins", `У вас ${s.gold} золота`, "Торговец") + `<p>Торговец не спрашивает, откуда у вас вещи. Чтобы продать добычу, откройте её в сумке, пока вы здесь.</p>${rows}`, [{label:"Уйти", fn:() => {}}], ev => {
-    const b = ev.target.closest("[data-buy]"); if (!b || b.disabled) return false;
-    send({k:"buy", id:b.dataset.buy}, again(showShop)); return true;
-  });
+function showShop(side="buy", scroll=0){
+  const s=state, sale=side==="sell";
+  const row=(id,price,i,n)=>{
+    const it=ITEMS[id], full=!sale && s.inv.length>=BALANCE.bag && !(it.stack && count(id));
+    const disabled=!sale && (s.gold<price || full);
+    const label=(sale?"Продать":"Купить")+" · "+price;
+    return `<div class="quest"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name}${sale && n>1?" ×"+n:""}</b>
+      <button class="btn" data-trade="${id}" data-index="${i}" ${disabled?"disabled":""}><span>${label}</span></button>
+      <p>${it.desc}${!sale && n?" В сумке "+n+" шт.":""}${disabled?" <em>"+(full?"Нет места в сумке.":"Не хватает золота.")+"</em>":""}</p></div>`;
+  };
+  const tabs=["buy","sell"].map(k=>`<button class="btn${k===side?" primary":""}" data-side="${k}" aria-pressed="${k===side}">${k==="buy"?"Купить":"Продать"}</button>`).join("");
+  const rows=sale ? s.inv.map((x,i)=>row(x.id,sellPrice(x.id),i,x.n)).join("") :
+    Object.entries(WORLD.shopAt(s)||{}).map(([id,price])=>row(id,price,-1,count(id))).join("");
+  openSheet(sheetHead("coins", `${s.gold} золота · Сумка ${s.inv.length}/${BALANCE.bag}`, "Торговец")+
+    '<div class="trade-tabs">'+tabs+'</div>'+(rows || "<p>Сумка пуста.</p>"),[], ev=>{
+      const tab=ev.target.closest("[data-side]");
+      if(tab){showShop(tab.dataset.side);return true;}
+      const b=ev.target.closest("[data-trade]"); if (!b || b.disabled || busy) return false;
+      const id=b.dataset.trade, i=+b.dataset.index;
+      if(sale && !b.classList.contains("danger")){
+        for(const prev of $("#ov").querySelectorAll("[data-trade].danger")){
+          prev.classList.remove("danger");prev.querySelector("span").textContent="Продать · "+sellPrice(prev.dataset.trade);
+        }
+        b.classList.add("danger");b.querySelector("span").textContent="Продать 1 шт.?";
+        b.dataset.time=performance.now();return true;
+      }
+      if (sale && performance.now()-Number(b.dataset.time)<300)return true;
+      const top=$("#ov .sheet").scrollTop;
+      send(sale ? {k:"sell",i,id} : {k:"buy",id},again(()=>showShop(side,top)));
+      return true;
+    });
+  $("#ov .sheet").scrollTop=scroll;
 }
 /* rest until the start of a part of the day */
 function showRest(where){
   const s = state, inn = where === "inn";
   const rows = REST_AT.map(r => ({...r, hrs:hoursUntil(r.h)})).filter(r => r.hrs < 24).sort((a, b) => a.hrs - b.hrs).map(r => {
     const price = inn ? innPrice(r.hrs) : 0, dis = inn && s.gold < price;
-    const full = Math.min(100, Math.round(REST_HEAL[where] * r.hrs * 100));
-    const note = (inn && r.hrs >= 6 ? `Полный сон: ещё 30 минут ${N("+5%", "deal")} опыта. ` : "") + (full >= 100 ? "Силы восстановятся полностью." : `Восстановится около ${full}% сил.`);
+    const gain = (cur,max) => Math.min(max,cur+Math.ceil(max*REST_HEAL[where])*r.hrs);
+    const estimate = "До "+gain(s.hp,maxHp())+"/"+maxHp()+" здоровья и "+gain(s.mp,maxMp())+"/"+maxMp()+" маны.";
+    const note = (inn && r.hrs >= 6 ? `Полный сон: ещё 30 минут ${N("+5%", "deal")} опыта. ` : "") + estimate;
     return `<div class="quest"><b>${icon(r.icon)}${r.name} · ${hhmm(r.h)}</b><button class="btn" data-rest="${r.h}"${dis ? " disabled" : ""}>${icon("moon")}<span>${r.hrs} ч${inn ? " · " + price + " зол." : ""}</span></button><p>${note}</p></div>`;
   }).join("");
   const head = where === "main" ? sheetHead("fire", `Главный лагерь · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>У этого огня никто не потревожит.</p>` : where === "haven" ? sheetHead("moon", `${loc().name} · ${hhmm(gameHour())}`, "Ночлег") + `<p>Под крышей вас никто не потревожит. Денег с вас не возьмут.</p>` : inn ? sheetHead("moon", `Трактир «Кочерга» · ${hhmm(gameHour())}`, "Комната наверху") + `<p>Хозяин спрашивает, до какого часа вас не будить. Чем дольше сон, тем дороже комната.</p>`
-    : sheetHead("tent", `${loc().name} · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>Чем дольше вы спите, тем больше сил вернёт костёр. Но ночью к огню может кто-нибудь выйти.</p>`;
-  openSheet(head + rows, [{label:"Передумать", fn:() => {}}], ev => {
-    const b = ev.target.closest("[data-rest]"); if (!b || b.disabled) return false;
+    : sheetHead("tent", `${loc().name} · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>Показан запас сил после непрерывного сна. На привале возможно нападение, особенно ночью.</p>`;
+  openSheet(head + rows, [], ev => {
+    const b = ev.target.closest(".quest")?.querySelector("[data-rest]"); if (!b || b.disabled) return false;
     closeSheet(); send({k:"rest", h:+b.dataset.rest}); return true;
   });
 }
-function showMixer(){
-  const rows = MIX.map(([k, name, hint]) => `<label class="switch mixrow" for="mix-${k}"><span>${name}<small>${hint}</small></span><input type="range" id="mix-${k}" data-mix="${k}" min="0" max="100" step="5" value="${Math.round(mix(k) * 100)}"><b>${Math.round(mix(k) * 100)}</b></label>`).join("");
-  openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon("gear")}</div><div><div class="kind">Настройки · звук</div><h3>Звуки по отдельности</h3></div></div>
-    <p class="note">Двигайте ползунки прямо в нужном месте игры — так легко найти, какой звук мешает. 0 — выключить.</p>${rows}`,
-    [{label:"Всё на 100", fn:() => { state.mix = {}; save(); sndAmbient(true); showMixer(); return true; }}, {label:"Назад", fn:() => { setTimeout(showSettings, 0); }}]);
-  document.querySelectorAll("[data-mix]").forEach(inp => {
-    inp.addEventListener("input", e => {
-      const k = e.target.dataset.mix; state.mix = state.mix || {}; state.mix[k] = +e.target.value / 100;
-      e.target.nextElementSibling.textContent = e.target.value; sndAmbient(true);
-    });
-    inp.addEventListener("change", () => save());
-  });
-}
 function showSettings(){
+  const levels=MIX.map(([k,title,hint])=>`<label class="switch mixrow"><span>${title}<small>${hint}</small></span><input type="range" id="mix-${k}" data-mix="${k}" min="0" max="100" step="5" value="${Math.round(mix(k)*100)}"><b>${Math.round(mix(k)*100)}</b></label>`).join("");
   openSheet(`<div class="sheet-head"><div class="sheet-icon">${icon("gear")}</div><div><div class="kind">${esc(state.name)} · уровень ${state.level}</div><h3>Настройки</h3></div></div>
+    <label class="switch" for="largeType"><span>Крупный текст</span><input type="checkbox" id="largeType"${document.documentElement.classList.contains("largeType")?" checked":""}></label>
     <label class="switch" for="pixelToggle"><span>Пиксельный герой</span><input type="checkbox" id="pixelToggle"${state.heroStyle !== "smooth" ? " checked" : ""}></label>
     <label class="switch" for="soundToggle"><span>Звук</span><input type="checkbox" id="soundToggle"${sndOn() ? " checked" : ""}></label>
     <label class="switch" for="musicToggle"><span>Музыка</span><input type="checkbox" id="musicToggle"${state.music !== false ? " checked" : ""}></label>
-    <label class="switch" for="seasonSel"><span>Время года</span><select id="seasonSel"><option value="">Как в календаре</option>${SEASONS.map(x => `<option value="${x.key}"${state.seasonPick === x.key ? " selected" : ""}>${x.name}</option>`).join("")}</select></label>
-    <label class="switch" for="volRange"><span>Громкость</span><input type="range" id="volRange" min="0" max="100" step="5" value="${Math.round((state.vol ?? .6) * 100)}"></label>
-    <button class="btn wide" id="mixBtn" type="button" style="width:100%;margin-bottom:14px">${icon("gear")}<span>Звуки по отдельности…</span></button>
+    <label class="switch" for="seasonSel"><span>Время года</span><select id="seasonSel"${state.mode==="combat"?" disabled":""}><option value="">Как в календаре</option>${SEASONS.map(x => `<option value="${x.key}"${state.seasonPick === x.key ? " selected" : ""}>${x.name}</option>`).join("")}</select></label>${state.mode==="combat"?'<p class="note">Сменить время года можно после боя.</p>':""}
+    <label class="switch" for="volRange"><span>Громкость <output for="volRange" id="volValue"></output></span><input type="range" id="volRange" min="0" max="100" step="5" value="${Math.round((state.vol ?? .6) * 100)}"></label>
+    <details class="sound-settings"><summary id="mixBtn">Звуки по отдельности</summary>${levels}<button type="button" class="btn" id="mixReset">Все на 100%</button></details>
     <label class="switch" for="hapticsToggle"><span>Вибрация при ударах</span><input type="checkbox" id="hapticsToggle"${state.haptics ? " checked" : ""}></label>
     ${tg && tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") ? `<label class="switch" for="fullToggle"><span>Полный экран</span><input type="checkbox" id="fullToggle"${tg.isFullscreen ? " checked" : ""}></label>` : ""}
     <p class="note">${ONLINE ? "Герой живёт на сервере игры: откройте её на любом своём устройстве и продолжайте с того же места." : cloudStore() ? `Прогресс сохраняется в облаке Telegram — он привязан к аккаунту и доступен на всех ваших устройствах.${CLOUD.ok ? " Последнее сохранение отправлено." : CLOUD.tries ? " Сейчас облако не отвечает, игра сохраняется на этом устройстве и отправит всё позже." : ""}` : "Прогресс сохраняется на этом устройстве."}</p>
-    <p class="note">Благодарности: значки зелий — «90 Free Potions» by Alex (CC BY 4.0); оружие и монеты — «DungeonTileset II» by 0x72 (CC0); герой — пак «Tiny Characters»; шрифт — «Pizel» by SurrealEmber (CC0); ледники — «Glacial Mountains» by Vicente Nitti (CC BY 4.0); пейзажи и небо — бесплатные паки Craftpix.</p>`,
-    [...(TEST ? [{label:"Проверка", fn:() => { setTimeout(showTest, 0); }}] : []), {label:"Начать заново", cls:"danger", fn:() => {
-        const b = document.querySelector(`#ov [data-i="${TEST ? 1 : 0}"] span`);
-        if (b.textContent !== "Стереть прогресс?") { b.textContent = "Стереть прогресс?"; return true; }
-        send({k:"restart"});
-      }},
-     {label:"Готово", fn:() => {}}]);
-  $("#hapticsToggle").addEventListener("change", e => { state.haptics = e.target.checked; save(); });
-  $("#mixBtn").addEventListener("click", showMixer);
-  $("#fullToggle")?.addEventListener("change", e => { state.fullscreen = e.target.checked; save(); fullPick(e.target.checked); try { e.target.checked ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (er) {} });
-  $("#soundToggle").addEventListener("change", e => { state.sound = e.target.checked; sndApply(); save(); });
-  $("#musicToggle").addEventListener("change", e => { state.music = e.target.checked; save(); });
-  $("#seasonSel").addEventListener("change", e => { send({k:"season", v:e.target.value || null}, ok => { if (!ok) e.target.value = state.seasonPick || ""; }); });
-  $("#volRange").addEventListener("input", e => { state.vol = +e.target.value / 100; sndApply(); });
-  $("#volRange").addEventListener("change", () => { save(); snd("click"); });
-  $("#pixelToggle").addEventListener("change", e => { state.heroStyle = e.target.checked ? "pixel" : "smooth"; ["#hero", "#heroBack", "#heroCamp"].forEach(q => { const h = $(q); if (h) h._key = null; }); save(); renderArena(); });
+    <details><summary>Авторы графики и шрифта</summary><p class="note">Благодарности: значки зелий — «90 Free Potions» by Alex (CC BY 4.0); оружие и монеты — «DungeonTileset II» by 0x72 (CC0); герой — пак «Tiny Characters»; шрифт — «Pizel» by SurrealEmber (CC0); ледники — «Glacial Mountains» by Vicente Nitti (CC BY 4.0); пейзажи и небо — бесплатные паки Craftpix.</p></details>
+    ${TEST ? '<button type="button" class="btn" id="settingsTest">Проверка</button>' : ""}
+    <details class="reset"><summary>Сброс прогресса</summary><p>Вы потеряете вещи и весь пройденный путь.</p><button type="button" class="btn danger" id="restartGame">Начать заново</button></details>
+    <footer class="settings-foot"><span id="settingsStatus" role="status"></span><button class="btn primary" type="button" id="applySettings" disabled>Применить</button></footer>`, []);
+  bindSettings($("#ov"));
+}
+/* Inputs are the draft. No call to save(), audio, season or Telegram until Apply. */
+function bindSettings(overlay){
+  const find = sel => overlay.querySelector(sel);
+  const panel = find(".sheet"), apply = find("#applySettings"), status = find("#settingsStatus");
+  const full = find("#fullToggle");
+  panel.classList.add("settings");
+  function read(){
+    return {
+      sound:find("#soundToggle").checked, music:find("#musicToggle").checked,
+      haptics:find("#hapticsToggle").checked, heroStyle:find("#pixelToggle").checked?"pixel":"smooth",
+      vol:Number(find("#volRange").value)/100, fullscreen:full?.checked,
+      large:find("#largeType").checked, season:find("#seasonSel").value||null,
+      mix:Object.fromEntries(MIX.map(([key])=>[key,Number(find("#mix-"+key).value)/100]))
+    };
+  }
+  let base=read(), pending=false, lastFocus=null;
+  const dirty=()=>JSON.stringify(read())!==JSON.stringify(base);
+  function refresh(message=""){
+    find("#volValue").textContent=find("#volRange").value+"%";
+    for(const el of panel.querySelectorAll("[data-mix]")) el.nextElementSibling.textContent=el.value;
+    apply.disabled=pending || !dirty();
+    status.textContent=message;
+  }
+  function lock(value){
+    pending=value;
+    panel.setAttribute("aria-busy",String(value));
+    for(const el of panel.querySelectorAll("button:not(.ux-close),input,select")){ /* the cross always works: the answer may be long in coming */
+      if(value && !el.disabled){el.disabled=true;el.dataset.saving="1";}
+      if(!value && el.dataset.saving){el.disabled=false;delete el.dataset.saving;}
+    }
+    refresh(value?"Применяем…":"");
+  }
+  function commitDraft(after){
+    if(pending)return;
+    if(!dirty()){if(after)after();return;}
+    const draft=read();
+    if(draft.season!==base.season && (busy || CLOUD.adopting || CLOUD.kicked || (ONLINE && !NET.ready))){
+      refresh("Сейчас нельзя сменить сезон. Повторите через пару секунд.");return;
+    }
+    lock(true);
+    const finish=ok=>{
+      const open=overlay.isConnected; /* closed while waiting: what was applied still counts */
+      if(!open && !ok)return;
+      lock(false);
+      if(!ok){refresh("Не удалось сменить сезон. Изменения пока не применены.");return;}
+      for(const k of ["sound","music","haptics","vol","heroStyle","mix"]){
+        if(JSON.stringify(draft[k])!==JSON.stringify(base[k]))state[k]=draft[k];
+      }
+      if(draft.large!==base.large){
+        document.documentElement.classList.toggle("largeType",draft.large);
+        try{localStorage.setItem("ux.big",draft.large?"1":"0");}catch{}
+      }
+      let fullscreenFailed=false;
+      if(full && draft.fullscreen!==base.fullscreen){
+        try{
+          if(draft.fullscreen)tg.requestFullscreen();else tg.exitFullscreen();
+          state.fullscreen=draft.fullscreen;fullPick(draft.fullscreen);
+        }catch{
+          fullscreenFailed=true;
+          full.checked=draft.fullscreen=base.fullscreen;
+        }
+      }
+      if (draft.heroStyle!==base.heroStyle){
+        for(const id of ["#hero","#heroBack","#heroCamp"]){const h=$(id);if(h)h._key=null;}
+      }
+      base=draft;
+      save();sndApply();sndAmbient(true);renderArena();fitScene();
+      if(fullscreenFailed){refresh("Полный экран недоступен. Остальные настройки сохранены.");return;}
+      refresh("Изменения применены");
+      if(after && open)after();
+    };
+    if(draft.season!==base.season)send({k:"season",v:draft.season},finish);
+    else finish(true);
+  }
+  function askBeforeLeaving(after){
+    if(pending)return closeSheet();
+    if(!dirty()){after();return;}
+    const y=panel.scrollTop;
+    lastFocus=panel.contains(document.activeElement)?document.activeElement:find(".ux-close");
+    const restore=()=>{
+      $("#overlayRoot").replaceChildren(overlay); $("#app").inert=true;
+      panel.scrollTop=y;lastFocus?.focus({preventScroll:true});
+    };
+    openSheet(sheetHead("gear","Настройки","Сохранить изменения?")+
+      '<p>Если выйти без сохранения, останутся прежние настройки.</p>',[
+        {label:"Сохранить",cls:"primary",fn:()=>{restore();commitDraft(after);return true;}},
+        {label:"Не сохранять",fn:()=>{after();return true;}}
+      ]);
+    const prompt=$("#ov");prompt.onDismiss=restore;
+    prompt.querySelector(".ux-close").setAttribute("aria-label","Вернуться к настройкам");
+  }
+  overlay.onDismiss=()=>askBeforeLeaving(closeSheet);
+  apply.onclick=()=>commitDraft();
+  find("#mixReset").onclick=()=>{
+    for(const el of panel.querySelectorAll("[data-mix]"))el.value=100;
+    refresh();
+  };
+  find("#restartGame").onclick=()=>askBeforeLeaving(confirmRestart);
+  const test=find("#settingsTest");if (test)test.onclick=()=>askBeforeLeaving(showTest);
+  for(const type of ["input","change"])panel.addEventListener(type,()=>refresh());
+  refresh();
 }

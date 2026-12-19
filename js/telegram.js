@@ -31,7 +31,7 @@ function initTelegram(){
 /* the phone's "back" closes what is open over the game: an entry of the journal, a window, the character */
 function backTarget(){
   const page = document.querySelector("#bookOv [data-jback]"); if (page) return () => page.click();
-  if (document.querySelector("#bookOv, #ov")) return closeSheet;
+  if (document.querySelector("#bookOv, #ov")) return requestSheetClose;
   if (state.view === "sheet") return () => { state.view = "scene"; commit(); };
   return null;
 }

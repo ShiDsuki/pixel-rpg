@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>No Name</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="css/style.css?v=s10">
+<link rel="stylesheet" href="css/style.css?v=s11">
+<link rel="stylesheet" href="css/mobile.css?v=s11">
 </head>
 <body>
 
@@ -66,7 +67,9 @@
       <div class="bar xp" title="Опыт"><i id="xpBar"></i></div>
     </div>
     <div class="gold" title="Золото"><img class="ic px coin" src="" alt="" aria-hidden="true"><span id="gold">0</span></div>
+    <button id="settingsBtn" aria-label="Настройки"><svg class="ic"><use href="#i-gear"/></svg></button>
   </header>
+  <button id="liveTask" hidden></button>
 
   <div class="top">
     <section class="frame arena calm" id="arena" aria-label="Сцена">
@@ -80,11 +83,15 @@
       <div class="sleepclock" id="sleepClock" hidden></div>
     </section>
     <div class="sheet-view" id="sheetView" hidden>
+      <nav id="heroTabs" aria-label="Разделы героя"></nav>
+      <div id="heroScroll">
+      <div id="kit">
+      <div id="heroStats"></div>
       <div class="sheet-grid">
         <section class="frame doll" aria-label="Снаряжение">
           <div class="doll-bg"></div>
           <div class="slots" id="slotsL"></div>
-          <div class="figure" id="figure"></div>
+          <div class="figure" id="figure" role="button" aria-label="Внешность" tabindex="0"></div>
           <div class="slots" id="slotsR"></div>
         </section>
         <section class="frame inv" aria-labelledby="invTitle">
@@ -92,6 +99,9 @@
           <div class="rule"><b></b></div>
           <div class="cells" id="cells"></div>
         </section>
+      </div>
+      </div>
+      <div id="prepBody" hidden></div>
       </div>
     </div>
   </div>
@@ -104,7 +114,9 @@
     <div class="stage-head" id="stageHead"></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div class="log" id="chatLog" aria-live="polite" hidden></div>
+    <button id="toEnd" hidden>К новым ↓</button>
     <form class="say" id="say" autocomplete="off" hidden>
+      <button id="leaveChat" type="button">К пути</button>
       <label for="sayInput"><svg class="ic"><use href="#i-chat"/></svg><input id="sayInput" maxlength="140" placeholder="Написать…" enterkeyhint="send"></label>
       <button class="send" aria-label="Отправить"><svg class="ic"><use href="#i-send"/></svg></button>
     </form>
@@ -114,59 +126,61 @@
   <div class="actions" id="actions"></div>
 
   <nav class="dock" aria-label="Меню">
-    <button class="dock-btn" id="dockSheet" aria-pressed="false"><svg class="ic"><use href="#i-hood"/></svg><span>Персонаж</span></button>
+    <button class="dock-btn" id="pathBtn"><svg class="ic"><use href="#i-map"/></svg><span>Путь</span></button>
+    <button class="dock-btn" id="dockSheet" aria-pressed="false"><svg class="ic"><use href="#i-hood"/></svg><span>Герой</span></button>
     <button class="dock-btn" id="mapBtn"><svg class="ic"><use href="#i-torch"/></svg><span>Фонарь</span></button>
     <button class="dock-btn" id="journalBtn"><svg class="ic"><use href="#i-scroll"/></svg><span>Дневник</span></button>
-    <button class="dock-btn" id="settingsBtn"><svg class="ic"><use href="#i-gear"/></svg><span>Настройки</span></button>
+
   </nav>
 </div>
 
 <div id="overlayRoot"></div>
 
 <!-- plain scripts, in order: each file may use what the files above it define -->
-<script src="js/config.js?v=s10"></script>
-<script src="js/scene/icons.js?v=s10"></script>
-<script src="js/core/rules.js?v=s10"></script>
-<script src="js/core/helpers.js?v=s10"></script>
-<script src="js/data/balance.js?v=s10"></script>
-<script src="js/data/content.js?v=s10"></script>
-<script src="js/data/places.js?v=s10"></script>
-<script src="js/data/asks.js?v=s10"></script>
-<script src="js/data/skills.js?v=s10"></script>
-<script src="js/core/combat.js?v=s10"></script>
-<script src="js/core/path.js?v=s10"></script>
-<script src="js/core/migrate.js?v=s10"></script>
-<script src="js/core/world.js?v=s10"></script>
-<script src="js/derived.js?v=s10"></script>
-<script src="js/state.js?v=s10"></script>
-<script src="js/cloud.js?v=s10"></script>
-<script src="js/telegram.js?v=s10"></script>
-<script src="js/audio/sound.js?v=s10"></script>
-<script src="js/audio/music.js?v=s10"></script>
-<script src="js/ui/log.js?v=s10"></script>
-<script src="js/scene/painter.js?v=s10"></script>
-<script src="js/scene/hero-sheet.js?v=s10"></script>
-<script src="js/scene/side-road.js?v=s10"></script>
-<script src="js/scene/sky-land.js?v=s10"></script>
-<script src="js/scene/doll.js?v=s10"></script>
-<script src="js/scene/foe-art.js?v=s10"></script>
-<script src="js/scene/wanderer-art.js?v=s10"></script>
-<script src="js/scene/hero-poses.js?v=s10"></script>
-<script src="js/scene/arena.js?v=s10"></script>
-<script src="js/scene/weather-fx.js?v=s10"></script>
-<script src="js/scene/hit-fx.js?v=s10"></script>
-<script src="js/ui/render.js?v=s10"></script>
-<script src="js/net.js?v=s10"></script>
-<script src="js/link.js?v=s10"></script>
-<script src="js/play.js?v=s10"></script>
-<script src="js/game.js?v=s10"></script>
-<script src="js/fight.js?v=s10"></script>
-<script src="js/journey.js?v=s10"></script>
-<script src="js/ui/lantern.js?v=s10"></script>
-<script src="js/ui/sheets.js?v=s10"></script>
-<script src="js/ui/prep.js?v=s10"></script>
-<script src="js/ui/journal.js?v=s10"></script>
-<script src="js/ui/chat.js?v=s10"></script>
-<script src="js/main.js?v=s10"></script>
+<script src="js/config.js?v=s11"></script>
+<script src="js/scene/icons.js?v=s11"></script>
+<script src="js/core/rules.js?v=s11"></script>
+<script src="js/core/helpers.js?v=s11"></script>
+<script src="js/data/balance.js?v=s11"></script>
+<script src="js/data/content.js?v=s11"></script>
+<script src="js/data/places.js?v=s11"></script>
+<script src="js/data/asks.js?v=s11"></script>
+<script src="js/data/skills.js?v=s11"></script>
+<script src="js/core/combat.js?v=s11"></script>
+<script src="js/core/path.js?v=s11"></script>
+<script src="js/core/migrate.js?v=s11"></script>
+<script src="js/core/world.js?v=s11"></script>
+<script src="js/derived.js?v=s11"></script>
+<script src="js/state.js?v=s11"></script>
+<script src="js/cloud.js?v=s11"></script>
+<script src="js/telegram.js?v=s11"></script>
+<script src="js/audio/sound.js?v=s11"></script>
+<script src="js/audio/music.js?v=s11"></script>
+<script src="js/ui/log.js?v=s11"></script>
+<script src="js/scene/painter.js?v=s11"></script>
+<script src="js/scene/hero-sheet.js?v=s11"></script>
+<script src="js/scene/side-road.js?v=s11"></script>
+<script src="js/scene/sky-land.js?v=s11"></script>
+<script src="js/scene/doll.js?v=s11"></script>
+<script src="js/scene/foe-art.js?v=s11"></script>
+<script src="js/scene/wanderer-art.js?v=s11"></script>
+<script src="js/scene/hero-poses.js?v=s11"></script>
+<script src="js/scene/arena.js?v=s11"></script>
+<script src="js/scene/weather-fx.js?v=s11"></script>
+<script src="js/scene/hit-fx.js?v=s11"></script>
+<script src="js/ui/render.js?v=s11"></script>
+<script src="js/net.js?v=s11"></script>
+<script src="js/link.js?v=s11"></script>
+<script src="js/play.js?v=s11"></script>
+<script src="js/game.js?v=s11"></script>
+<script src="js/fight.js?v=s11"></script>
+<script src="js/journey.js?v=s11"></script>
+<script src="js/ui/lantern.js?v=s11"></script>
+<script src="js/ui/sheets.js?v=s11"></script>
+<script src="js/ui/prep.js?v=s11"></script>
+<script src="js/ui/journal.js?v=s11"></script>
+<script src="js/ui/chat.js?v=s11"></script>
+<script src="js/ui/mobile.js?v=s11"></script>
+<script src="js/main.js?v=s11"></script>
 </body>
 </html>
