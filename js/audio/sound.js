@@ -68,7 +68,7 @@ const SFX = {
     tone({f:vary(660, .04), f2:990, type:"square", dur:.035, vol:.008, wet:0, lp:2400});
   },
   step(){
-    const L = loc(), snow = /snow|blizzard|frost/.test(state.weather);
+    const L = loc(), snow = /snow|blizzard|frost/.test(wxKey());
     hiss({f:vary(340), f2:110, dur:.13, vol:.2, wet:.12});
     hiss({type:"bandpass", f:vary(snow ? 2600 : 1700, .2), q:snow ? .6 : 1.4, dur:snow ? .16 : .06, vol:snow ? .07 : .035, a:.01, wet:.1});
   },

@@ -34,7 +34,13 @@ function makeRules({ITEMS, ENEMIES, WEATHER, B}){
   const growth = n => 1 + ((n || 1) - 1) * B.xp.perFrontier;
   const stacks = id => !!ITEMS[id].stack;
   const count = (s, id) => s.inv.filter(x => x.id === id).reduce((a, x) => a + x.n, 0);
-  const weather = s => WEATHER[s.weather] || WEATHER.clear;
+  const below = s => !!(s.place && s.place.den && s.place.den.in);
+  const weather = s => below(s) ? WEATHER.under : WEATHER[s.weather] || WEATHER.clear;
+  /* one of the list that may already be met on frontier n; some are rarer than others */
+  function pickFoe(list, n, d){
+    const a = list.filter(k => (ENEMIES[k].from || 1) <= n); let r = d.roll() * a.reduce((x, k) => x + (ENEMIES[k].w || 1), 0);
+    for (const k of a) { r -= ENEMIES[k].w || 1; if (r < 0) return k; } return a[a.length - 1];
+  }
   const byWeather = (s, k) => weather(s)[k] || 1;
 
   /* --- the bag --- */
@@ -98,7 +104,7 @@ function makeRules({ITEMS, ENEMIES, WEATHER, B}){
     const b = ENEMIES[s.enemy.key], mult = byWeather(s, "reward"), grow = growth(s.enemy.frontier);
     return {mult, gold:Math.round(d.rnd(b.gold[0], b.gold[1]) * mult * grow), xp:Math.round(b.xp * mult * grow), boss:!!b.boss, drop:b.elite ? B.drop.elite : B.drop.normal};
   }
-  return {forgeKind, forged, forgeMax, forgePrice, forge, soak, worn, maxHp, maxMp, atk, def, crit, flee, xpNext, growth, stacks, count, weather, byWeather, addItem, takeItem, equip, unequip, addXp,
+  return {forgeKind, forged, forgeMax, forgePrice, forge, soak, worn, maxHp, maxMp, atk, def, crit, flee, xpNext, growth, stacks, count, weather, byWeather, below, pickFoe, addItem, takeItem, equip, unequip, addXp,
     makeEnemy, damageHero, damageEnemy, drink, reward};
 }
 if (typeof module === "object") module.exports = {makeDice, makeRules};

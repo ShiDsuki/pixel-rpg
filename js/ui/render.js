@@ -61,7 +61,7 @@ function renderActions(){
       h += BTN("prep", "swords", "Подготовка", {cls:"tight"}) + BTN("breakcamp", "torch", "В дорогу", {cls:"tight"});
     }
   } else if (s.ask) {
-    h += ASKS[s.ask.id].options.map(([k, label, small]) => BTN("answer:" + k, "chev", label, {cls:"wide ask", small})).join("");
+    h += P.options(s).map(o => BTN("answer:" + o.id, "chev", o.label, {cls:"wide ask", dis:!o.ok, small:[o.cost && o.cost + " зол.", o.small].filter(Boolean).join(" · ")})).join("");
   } else if (s.act) {
     h += actHTML();
   } else if (s.inn && L.town) {
@@ -75,7 +75,7 @@ function renderActions(){
       h += BTN("leaveInn", "map", "На улицу");
     }
   } else {
-    h += L.town ? campHTML() : placeHTML();
+    h += L.main ? campHTML() : L.haven ? havenHTML() : placeHTML();
   }
   $("#actions").innerHTML = h;
 }

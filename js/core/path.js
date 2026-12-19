@@ -3,15 +3,23 @@
    of the screen or the clock: "now" and the dice are handed in, so the server can run it as it is.
 
    s.record   the farthest frontier ever entered (0 = none yet); never goes down
-   s.loc      where the hero stands: "camp", "road" or a kind of place
-   s.place    the place being explored {id, kind, frontier, tries, found, open, done, talked} or null
+   s.loc      where the hero stands: "camp", "road", "haven" (a settlement with a known fire) or a kind of place
+   s.place    the place being explored {id, kind, frontier, tries, found, open, done, story, host, help, den, fire} or null
+                den  = the side dungeon here {id, seen, in, step, rooms, done}: rooms[step] is the next room
+                fire = the old hearth here {kind, name, met, known}
+   s.fires    hearths the lantern remembers {id, kind, name, frontier}; s.haven = the id of the one the hero is at
+   s.signs    keepsakes {tag:1}
    s.act      the running timed action or null:
-                {kind:"explore"|"work", what, start, end, p}        p = chance of finding the way, fixed at the start
-                {kind:"road", to, from, dur, done, start, meets}    start = null while a meeting holds the hero up
+                {kind:"explore"|"work"|"delve", what, start, end, p}        p = chance of finding the way, fixed at the start
+                {kind:"road", to:{n}|{camp}|{fire}, from, dur, done, start, meets}    start = null while a meeting holds the hero up
    s.ask      a choice that has to be made before anything else {id, ...} or null
    s.notes    places left behind, newest first; s.chest = things kept in the main camp */
-function makePath({R, B, PLACES, ASKS}){
+function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
   const KINDS = Object.keys(PLACES).filter(k => PLACES[k].wild);
+  const E = B.path, inside = R.below, placeOf = s => PLACES[s.place.kind], denOf = s => DENS[s.place.den.id];
+  const pickBy = (o, d) => { const a = Object.entries(o); let r = d.roll() * a.reduce((x, [, w]) => x + w, 0); for (const [k, w] of a) { r -= w; if (r < 0) return k; } return a[a.length - 1][0]; };
+  const kinds = n => KINDS.filter(k => (PLACES[k].from || 1) <= n);
+  const asks = (list, n) => (list || []).filter(a => (ASKS[a].from || 1) <= n);
   const calm = (s, id) => !!s.skills && s.skills.calm.includes(id);
   const speed = s => s.test && s.test.speed || 1;
   const free = s => !s.act && !s.ask && s.mode === "explore" && !s.sleeping && !s.inn;
@@ -21,47 +29,112 @@ function makePath({R, B, PLACES, ASKS}){
   const hearthFor = n => Math.floor(n / B.path.hearthEvery) * B.path.hearthEvery;
 
   function enter(s, n, d, kind){
-    s.place = {id:(s.places = (s.places || 0) + 1), kind:kind || d.pick(KINDS), frontier:n, tries:0, found:false, open:false, done:{}, news:false};
-    s.place.story = d.pick(PLACES[s.place.kind].stories || [null]);
-    s.place.open = !PLACES[s.place.kind].gate;
-    s.loc = s.place.kind; s.mode = "explore"; s.lastFrontier = n;
-    const first = n > s.record, lit = first && n % B.path.hearthEvery === 0 ? n : 0;
+    const last = s.notes && s.notes[0] && s.notes[0].kind;
+    kind = kind || pickBy(Object.fromEntries(kinds(n).map(k => [k, (PLACES[k].w || 1) * (k === last ? E.again : 1)])), d);
+    const L = PLACES[kind], p = s.place = {id:(s.places = (s.places || 0) + 1), kind, frontier:n, tries:0, found:false, open:!L.gate, done:{}, news:false};
+    p.story = d.pick(L.stories ? asks(L.stories, n) : [null]);
+    for (const [id, w] of Object.entries(L.dens || {})) if (!p.den && (DENS[id].from || 1) <= n && d.chance(w)) p.den = newDen(id, d);
+    if (p.story === "oven" && !(p.den && p.den.id === "cellar")) p.den = newDen("cellar", d);
+    if (p.story === "captive" && !p.den) p.den = newDen("arsenal", d);
+    for (const [k, w] of Object.entries(L.fire || {})) { const free = HAVENS[k].names.filter(x => !s.fires.some(f => f.name === x)); if (free.length && d.chance(w)) p.fire = {kind:k, name:d.pick(free), met:false, known:false}; }
+    s.loc = kind; s.mode = "explore"; s.lastFrontier = n; s.haven = 0;
+    const first = n > s.record, lit = first && n % E.hearthEvery === 0 ? n : 0;
     if (first) s.record = n;
-    return {type:"enter", kind:s.place.kind, frontier:n, first, lit};
+    return {type:"enter", kind, frontier:n, first, lit, fire:!!p.fire};
+  }
+  function newDen(id, d){
+    const D = DENS[id], w = {foe:E.den.foe, loot:E.den.loot, trap:E.den.trap, lore:E.den.lore}, rooms = Array.from({length:d.rnd(...D.rooms)}, () => pickBy(w, d));
+    if (!rooms.includes("foe")) rooms[0] = "foe";
+    if (d.chance(E.den.fork)) rooms.splice(d.rnd(1, rooms.length), 0, "fork");
+    if (D.chest && d.chance(E.den.chest)) rooms.splice(d.rnd(1, rooms.length), 0, "chest");
+    return {id, seen:false, in:false, step:0, rooms:[...rooms, "end"], done:false};
   }
   /* the story of this place is over for the hero: only a note stays */
   function leave(s, how){
     const p = s.place; if (!p) return;
-    s.notes = [{kind:p.kind, frontier:p.frontier, tries:p.tries, found:p.found, open:p.open, done:Object.keys(p.done), how, day:s.stats && s.stats.days || 0}, ...(s.notes || [])].slice(0, B.path.notes);
+    s.notes = [{kind:p.kind, frontier:p.frontier, tries:p.tries, found:p.found, open:p.open, done:Object.keys(p.done), den:p.den && p.den.seen ? {id:p.den.id, seen:true, done:p.den.done} : undefined, fire:p.fire && p.fire.met ? {name:p.fire.name, met:true, known:p.fire.known} : undefined, how, day:s.stats && s.stats.days || 0}, ...(s.notes || [])].slice(0, B.path.notes);
     s.place = null;
   }
 
   /* --- timed actions inside a place --- */
   function explore(s, now){
-    if (!free(s) || !s.place) return null;
-    const ms = PLACES[s.place.kind].seconds * 1000 / speed(s);
-    return s.act = {kind:"explore", start:now, end:now + ms, p:s.place.found ? 0 : calm(s, "guide") ? B.calm.guide : B.path.find};
+    if (!free(s) || !s.place || inside(s)) return null;
+    const ms = placeOf(s).seconds * 1000 / speed(s);
+    return s.act = {kind:"explore", start:now, end:now + ms, p:s.place.found ? 0 : calm(s, "guide") ? B.calm.guide : E.find};
   }
-  function work(s, what, now){
-    if (!free(s) || !s.place || s.place.open) return null;
-    return s.act = {kind:"work", what, start:now, end:now + B.path.work[what] * 1000 / speed(s)};
+  const toil = (s, what, now) => s.act = {kind:"work", what, start:now, end:now + E.work[what] * 1000 / speed(s)};
+  /* the ways to open what bars the road: those on offer now, with their price */
+  const price = (s, base, n) => Math.round(base * R.growth(n || (s.place ? s.place.frontier : 1)));
+  function ways(s){
+    if (!s.place || s.place.open || inside(s)) return [];
+    return (placeOf(s).ways || []).filter(w => !w.need || s.place[w.need]).map(w => ({...w, cost:w.pay ? price(s, w.pay) : 0}));
   }
+  function takeWay(s, id, now){
+    const w = free(s) && ways(s).find(x => x.id === id); if (!w || w.cost > s.gold) return null;
+    if (w.work) toil(s, id, now); if (w.pay) { s.gold -= w.cost; openGate(s); s.place.done[id] = 1; }
+    return w;
+  }
+  /* --- the side dungeon --- */
+  const canDescend = s => free(s) && !!s.place && !!s.place.den && s.place.den.seen && !s.place.den.in && !s.place.den.done;
+  function descend(s){ if (!canDescend(s)) return false; return s.place.den.in = true; }
+  function ascend(s){ if (!free(s) || !inside(s)) return false; s.place.den.in = false; return true; }
+  function delve(s, now){
+    if (!free(s) || !inside(s) || s.place.den.done) return null;
+    return s.act = {kind:"delve", start:now, end:now + denOf(s).seconds * 1000 / speed(s)};
+  }
+  /* the next room. A room with an enemy stays as it is until the enemy falls, see won() */
+  function room(s, d){
+    const p = s.place, q = p.den, D = denOf(s), what = q.rooms[q.step], n = p.frontier;
+    if (what === "foe") return {type:"foe", key:R.pickFoe(D.enemies, n, d), errand:"room"};
+    if (what === "fork") { s.ask = {id:"fork"}; return {type:"ask", id:"fork"}; }
+    if (what === "chest") { s.ask = {id:D.chest}; return {type:"ask", id:D.chest}; }
+    if (what === "end") {
+      if (D.end.ask) { s.ask = {id:D.end.ask}; return {type:"ask", id:D.end.ask}; }
+      if (D.end.foe) return {type:"foe", key:D.end.foe, errand:"end"};
+      return {type:"hoard", done:D.end.hoard, hoard:finishDen(s, d)};
+    }
+    q.step++;
+    return what === "loot" ? d.chance(.7) ? {type:"item", id:loot(n, d)} : {type:"coins", n:coins(n, D.rich, d)} : what === "trap" ? trap(s, n, d) : {type:"lore"};
+  }
+  const hoard = (n, d) => ({coins:Math.round(d.rnd(...E.hoard.coins) * R.growth(n)), items:Array.from({length:E.hoard.items}, () => loot(n, d))});
+  function finishDen(s, d){ s.place.den.done = true; return hoard(s.place.frontier, d); }
+  /* an enemy who stood for something has fallen: a room, the last room of a den or whatever barred the road */
+  function won(s, errand, d){
+    const p = s.place; if (!p || !errand) return null;
+    if (errand === "room") { if (inside(s)) p.den.step++; return null; }
+    if (errand === "end") { if (!inside(s) || p.den.done) return null; const D = denOf(s), h = finishDen(s, d), opened = !!D.opens && openGate(s); if (D.opens) p.help = true; return {done:D.end.done || null, hoard:h, opened}; }
+    const w = (placeOf(s).ways || []).find(x => x.id === (errand === true ? "rat" : errand)); if (!w || !openGate(s)) return null;
+    p.done[w.id] = 1; if (w.help) p.help = true; return {done:w.done, opened:true};
+  }
+  /* --- old hearths --- */
+  const canAskHosts = s => free(s) && !!s.place && !inside(s) && !!s.place.fire && s.place.fire.met && !s.place.fire.known;
+  function askHosts(s){ if (!canAskHosts(s)) return false; s.ask = {id:"hearth_" + s.place.fire.kind}; return true; }
+  function learnFire(s){
+    const p = s.place, f = p && p.fire; if (!f || f.known) return null; f.known = true;
+    const x = {id:s.fires.reduce((a, y) => Math.max(a, y.id), 0) + 1, kind:f.kind, name:f.name, frontier:p.frontier}; s.fires.push(x); return x;
+  }
+  const haven = s => s.loc === "haven" && s.fires.find(f => f.id === s.haven) || null;
   function cancel(s){
     if (!s.act || s.act.kind === "road") return false;
     s.act = null; return true;
   }
+  const coins = (n, rich, d) => Math.round(d.rnd(4, 12) * R.growth(n) * (rich || 1));
+  const trap = (s, n, d) => calm(s, "careful") && d.chance(B.calm.careful) ? {type:"spotted"} : {type:"trap", n:Math.round(d.rnd(4, 9) * R.growth(n))};
   function event(s, d){
-    const P = PLACES[s.place.kind], p = s.place;
+    const P = placeOf(s), p = s.place, n = p.frontier;
     /* the place's own story opens the first exploration; after that the events repeat and never run dry */
-    if (p.story && !p.done[p.story] && !(p.open && p.story === "villager")) { p.done[p.story] = 1; s.ask = {id:p.story}; return {type:"ask", id:p.story}; }
-    const w = {...B.path.events, foe:B.path.events.foe + (s.time === 3 ? B.path.nightFoe : 0)};
-    let r = d.roll() * Object.values(w).reduce((a, b) => a + b, 0);
-    let type = "lore"; for (const [k, v] of Object.entries(w)) { r -= v; if (r < 0) { type = k; break; } }
-    if (type === "foe") return {type, key:d.pick(P.enemies)};
-    if (type === "item") return {type, id:loot(p.frontier, d)};
-    if (type === "coins") return {type, n:Math.round(d.rnd(4, 12) * R.growth(p.frontier))};
-    if (type === "trap" && calm(s, "careful") && d.chance(B.calm.careful)) return {type:"spotted"};
-    if (type === "trap") return {type, n:Math.round(d.rnd(4, 9) * R.growth(p.frontier))};
+    if (p.story && !p.done[p.story] && !(p.open && P.gate && ASKS[p.story].gate)) { p.done[p.story] = 1; s.ask = {id:p.story}; return {type:"ask", id:p.story}; }
+    const {den, hearth, ask, ...w} = E.events, more = asks(P.asks, n).filter(a => !p.done[a]);
+    w.foe += s.time === 3 ? E.nightFoe : 0; w.item *= P.rich || 1;
+    if (p.den && !p.den.seen) w.den = den; if (p.fire && !p.fire.met) w.hearth = hearth; if (more.length) w.ask = ask;
+    const type = pickBy(w, d);
+    if (type === "foe") return {type, key:R.pickFoe(P.enemies, n, d)};
+    if (type === "item") return {type, id:loot(n, d)};
+    if (type === "coins") return {type, n:coins(n, P.rich, d)};
+    if (type === "trap") return trap(s, n, d);
+    if (type === "den") { p.den.seen = true; s.ask = {id:"den_" + p.den.id}; return {type:"ask", id:s.ask.id}; }
+    if (type === "hearth") { p.fire.met = true; s.ask = {id:"hearth_" + p.fire.kind}; return {type:"ask", id:s.ask.id}; }
+    if (type === "ask") { const id = d.pick(more); p.done[id] = 1; s.ask = {id}; return {type, id}; }
     return {type:"lore"};
   }
   function loot(n, d){
@@ -74,19 +147,22 @@ function makePath({R, B, PLACES, ASKS}){
   function roadBlock(s, to){
     if (!s.lantern) return "lantern";
     if (!free(s)) return "busy";
+    if (inside(s)) return "inside";
     if (to.camp) return s.loc === "camp" ? "here" : null;
+    if (to.fire) return !s.fires.some(f => f.id === to.fire) ? "closed" : s.loc === "haven" && s.haven === to.fire ? "here" : null;
     if (!(to.n >= 1 && to.n <= reach(s))) return "closed";
     /* in the field the lantern only leads back toward the fire */
     return s.place && to.n >= s.place.frontier ? "closer" : null;
   }
   function setOut(s, to, now, d){
     if (roadBlock(s, to)) return null;
-    const from = s.place ? s.place.frontier : to.n, T = B.path.road, first = !to.camp && !s.record;
-    const dur = (to.camp ? T.home : first ? T.first : T.out) * 1000 / speed(s), many = first ? 0 : to.camp ? d.rnd(...T.homeMeets) : d.rnd(...T.outMeets);
+    const known = to.fire && s.fires.find(f => f.id === to.fire), at = haven(s), T = E.road, home = !!(to.camp || to.fire), first = !home && !s.record;
+    const from = s.place ? s.place.frontier : to.n || known && known.frontier || at && at.frontier || 1;
+    const dur = (home ? T.home : first ? T.first : T.out) * 1000 / speed(s), many = first ? 0 : home ? d.rnd(...T.homeMeets) : d.rnd(...T.outMeets);
     const meets = Array.from({length:many}, (_, i) => ({at:Math.round(dur * (i + .25 + d.roll() * .5) / many), foe:d.chance(T.foe)}));
-    leave(s, to.camp ? "home" : "back");
-    s.loc = "road"; s.inn = false;
-    return s.act = {kind:"road", to:to.camp ? {camp:true} : {n:to.n}, from, dur, done:0, start:now, meets};
+    leave(s, to.camp ? "home" : to.fire ? "fire" : "back");
+    s.loc = "road"; s.inn = false; s.haven = 0;
+    return s.act = {kind:"road", to:to.camp ? {camp:true} : to.fire ? {fire:to.fire} : {n:to.n}, from, dur, done:0, start:now, meets};
   }
   const onHold = s => !!s.act && s.act.kind === "road" && s.act.start == null;
   /* the meeting is over: the rest of the way goes on from the same step */
@@ -102,17 +178,22 @@ function makePath({R, B, PLACES, ASKS}){
       const gone = a.done + now - a.start, m = a.meets[0];
       if (m && gone >= m.at) {
         a.meets.shift(); a.done = m.at; a.start = null;
-        if (m.foe) return {type:"meet", foe:d.pick(PLACES.road.enemies), frontier:a.from};
-        s.ask = {id:d.pick(PLACES.road.asks), frontier:a.from}; return {type:"meet", ask:s.ask.id};
+        if (m.foe) return {type:"meet", foe:R.pickFoe(PLACES.road.enemies, a.from, d), frontier:a.from};
+        s.ask = {id:d.pick(asks(PLACES.road.asks, a.from)), frontier:a.from}; return {type:"meet", ask:s.ask.id};
       }
       if (gone < a.dur) return null;
       s.act = null;
       if (a.to.camp) { s.loc = "camp"; return {type:"home"}; }
+      if (a.to.fire) { s.loc = "haven"; s.haven = a.to.fire; return {type:"haven"}; }
       return enter(s, a.to.n, d, s.record ? null : "meadow");
     }
     if (now < a.end) return null;
     s.act = null;
-    if (a.kind === "work") { s.place.open = true; s.place.done[a.what] = 1; return {type:"work", what:a.what}; }
+    if (a.kind === "work") {
+      s.place.done[a.what] = 1; if (a.what === "kindle") return {type:"fire", fire:learnFire(s)};
+      const w = placeOf(s).ways.find(x => x.id === a.what); openGate(s); if (w.help) s.place.help = true; return {type:"work", done:w.done};
+    }
+    if (a.kind === "delve") return {...room(s, d), delved:true};
     s.place.tries++;
     const ev = event(s, d);
     /* one independent roll per finished exploration, whatever the event was and however many failed before */
@@ -123,33 +204,48 @@ function makePath({R, B, PLACES, ASKS}){
   /* the find is told once, when nothing more urgent is going on */
   function news(s){ if (!s.place || !s.place.news || !free(s)) return false; s.place.news = false; return true; }
   function openGate(s){ if (!s.place || s.place.open) return false; return s.place.open = true; }
-  /* the hero's choice in a talk or a find: what it changes, and nothing about how it is told */
+  /* --- talks: an option is [id, label, small print, effect], the effects are listed in data/asks.js --- */
+  const askN = s => s.ask.frontier || (s.place ? s.place.frontier : 1);
+  function meets(s, fx){
+    const [k, id] = (fx.need || "").split(":");
+    return !k || (k === "help" ? !!(s.place && s.place.help) : k === "sign" ? !!s.signs[id] : R.count(s, id) > 0);
+  }
+  /* what can be answered now: options nobody could know about are left out, those the hero cannot afford say so */
+  function options(s){
+    return s.ask ? ASKS[s.ask.id].options.filter(o => meets(s, o[3] || {}) || /^item/.test((o[3] || {}).need || "")).map(([id, label, small, fx = {}]) => {
+      const cost = fx.pay ? price(s, fx.pay, askN(s)) : fx.buy ? fx.buy.price : 0, room = !fx.buy || s.inv.length < B.bag || R.stacks(fx.buy.id) && R.count(s, fx.buy.id) > 0;
+      return {id, label, small, cost, ok:meets(s, fx) && s.gold >= cost && room, fx};
+    }) : [];
+  }
+  /* carries the choice out; what is left for the world to tell and to start (a fight, experience) comes back in the answer */
   function answer(s, opt, d){
-    const q = s.ask; if (!q || !ASKS[q.id].options.some(o => o[0] === opt)) return null;
-    s.ask = null; const n = q.frontier || (s.place ? s.place.frontier : 1), out = {id:q.id, opt};
-    switch (q.id + "." + opt) {
-      case "welcome.take": case "welcome2.take": s.lantern = true; return out;
-      case "welcome.who": s.ask = {id:"welcome2"}; return out;
-      case "tracks.hunt": return {...out, foe:"wolf", hurt:.25};
-      case "shepherd.ravine": return {...out, foe:"bandit"};
-      case "shepherd.talk": return {...out, xp:Math.round(6 * R.growth(n))};
-      case "villager.rat": s.place.host = true; return {...out, foe:"rat", errand:true};
-      case "villager.later": s.place.host = true; return out;
-      case "cart.push": return {...out, coins:Math.round(d.rnd(6, 14) * R.growth(n))};
-      case "singer.listen": return {...out, rest:.15};
-    }
+    const q = s.ask, o = options(s).find(x => x.id === opt); if (!o || !o.ok) return null;
+    const fx = o.fx, n = askN(s), p = s.place, out = {id:q.id, opt, say:fx.say, foe:fx.foe, hurt:fx.hurt, errand:fx.errand, rest:fx.rest, rumor:fx.rumor, kindle:fx.kindle, cost:o.cost};
+    s.ask = fx.next ? {id:fx.next} : null; if (fx.next) return out;
+    if (fx.lantern) s.lantern = true; s.gold -= o.cost; if (fx.give) R.takeItem(s, fx.give); if (fx.take) delete s.signs[fx.take];
+    if (fx.sign) { out.sign = !s.signs[fx.sign] && fx.sign; s.signs[fx.sign] = 1; }
+    if (fx.buy) { R.addItem(s, fx.buy.id); out.bought = fx.buy.id; }
+    if (fx.xp) out.xp = Math.round(fx.xp * R.growth(n)); if (fx.coins) out.coins = Math.round(d.rnd(...fx.coins) * R.growth(n));
+    if (fx.trick && d.chance(E.trick)) out.foe = fx.trick; else if (fx.item) out.item = loot(n, d);
+    if (fx.risk && d.chance(fx.risk)) out.harm = Math.round(d.rnd(5, 10) * R.growth(n));
+    if (!p) return out;
+    if (fx.host) p.host = true; if (fx.help) p.help = true; if (fx.fire) out.fire = learnFire(s);
+    if (fx.den && p.den && p.den.id === fx.den) p.den.seen = true;
+    if (fx.inside && descend(s)) out.inside = true;
+    if (inside(s) && fx.turn) p.den.rooms.splice(p.den.step, 1, ...fx.turn);
+    if (inside(s) && q.id === denOf(s).chest) p.den.step++;
+    if (fx.end && inside(s) && !p.den.done) { const h = finishDen(s, d); if (fx.hoard) out.hoard = h; out.ended = true; }
+    if (fx.open) out.opened = openGate(s);
     return out;
   }
-  /* the old man asked for help with the rat: the offer stands until the gate is open */
-  const errandOpen = s => free(s) && !!s.place && !!s.place.host && !s.place.open;
-  const canGo = s => free(s) && !!s.place && s.place.found && s.place.open;
+  const canGo = s => free(s) && !!s.place && !inside(s) && s.place.found && s.place.open;
   function goOn(s, d){
     if (!canGo(s)) return null;
     const n = s.place.frontier + 1; leave(s, "onward"); return enter(s, n, d);
   }
   /* defeat: carried back to the main camp; the record and the things worn stay */
   function fall(s){
-    leave(s, "fell"); s.act = null; s.ask = null; s.loc = "camp";
+    leave(s, "fell"); s.act = null; s.ask = null; s.loc = "camp"; s.haven = 0;
     const lost = Math.floor(s.gold * B.path.fallGold); s.gold -= lost; return lost;
   }
 
@@ -163,6 +259,6 @@ function makePath({R, B, PLACES, ASKS}){
     const x = s.chest[i]; if (!x || !R.addItem(s, x.id, x.n)) return false;
     s.chest.splice(i, 1); return true;
   }
-  return {KINDS, free, reach, hearths, hearthFor, enter, leave, explore, work, cancel, loot, roadBlock, setOut, onHold, walkOn, left, total, settle, news, openGate, answer, errandOpen, canGo, goOn, fall, store, fetch};
+  return {KINDS, kinds, free, reach, hearths, hearthFor, enter, leave, explore, ways, takeWay, toil, cancel, loot, inside, denOf, canDescend, descend, ascend, delve, won, hoard, canAskHosts, askHosts, learnFire, haven, options, roadBlock, setOut, onHold, walkOn, left, total, settle, news, openGate, answer, canGo, goOn, fall, store, fetch};
 }
 if (typeof module === "object") module.exports = {makePath};

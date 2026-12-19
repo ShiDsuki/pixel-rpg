@@ -69,8 +69,8 @@ function showBoard(inTown){
 }
 function showShop(){
   const s = state;
-  const rows = Object.entries(SHOP).map(([id, p]) => { const it = ITEMS[id]; return `<div class="quest"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name}</b><button class="btn" data-buy="${id}"${s.gold < p ? " disabled" : ""}>${icon("coins")}<span>${p}</span></button><p>${it.desc}</p></div>`; }).join("");
-  openSheet(sheetHead("coins", `У вас ${s.gold} золота`, "Торговец") + `<p>Торговец не спрашивает, откуда у вас вещи. Чтобы продать добычу, откройте её в сумке, пока вы в лагере.</p>${rows}`, [{label:"Уйти", fn:() => {}}], ev => {
+  const rows = Object.entries(WORLD.shopAt(s) || {}).map(([id, p]) => { const it = ITEMS[id]; return `<div class="quest"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name}</b><button class="btn" data-buy="${id}"${s.gold < p ? " disabled" : ""}>${icon("coins")}<span>${p}</span></button><p>${it.desc}</p></div>`; }).join("");
+  openSheet(sheetHead("coins", `У вас ${s.gold} золота`, "Торговец") + `<p>Торговец не спрашивает, откуда у вас вещи. Чтобы продать добычу, откройте её в сумке, пока вы здесь.</p>${rows}`, [{label:"Уйти", fn:() => {}}], ev => {
     const b = ev.target.closest("[data-buy]"); if (!b || b.disabled) return false;
     send({k:"buy", id:b.dataset.buy}, again(showShop)); return true;
   });
@@ -84,7 +84,7 @@ function showRest(where){
     const note = (inn && r.hrs >= 6 ? `Полный сон: ещё 30 минут ${N("+5%", "deal")} опыта. ` : "") + (full >= 100 ? "Силы восстановятся полностью." : `Восстановится около ${full}% сил.`);
     return `<div class="quest"><b>${icon(r.icon)}${r.name} · ${hhmm(r.h)}</b><button class="btn" data-rest="${r.h}"${dis ? " disabled" : ""}>${icon("moon")}<span>${r.hrs} ч${inn ? " · " + price + " зол." : ""}</span></button><p>${note}</p></div>`;
   }).join("");
-  const head = where === "main" ? sheetHead("fire", `Главный лагерь · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>У этого огня никто не потревожит.</p>` : inn ? sheetHead("moon", `Трактир «Кочерга» · ${hhmm(gameHour())}`, "Комната наверху") + `<p>Хозяин спрашивает, до какого часа вас не будить. Чем дольше сон, тем дороже комната.</p>`
+  const head = where === "main" ? sheetHead("fire", `Главный лагерь · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>У этого огня никто не потревожит.</p>` : where === "haven" ? sheetHead("moon", `${loc().name} · ${hhmm(gameHour())}`, "Ночлег") + `<p>Под крышей вас никто не потревожит. Денег с вас не возьмут.</p>` : inn ? sheetHead("moon", `Трактир «Кочерга» · ${hhmm(gameHour())}`, "Комната наверху") + `<p>Хозяин спрашивает, до какого часа вас не будить. Чем дольше сон, тем дороже комната.</p>`
     : sheetHead("tent", `${loc().name} · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>Чем дольше вы спите, тем больше сил вернёт костёр. Но ночью к огню может кто-нибудь выйти.</p>`;
   openSheet(head + rows, [{label:"Передумать", fn:() => {}}], ev => {
     const b = ev.target.closest("[data-rest]"); if (!b || b.disabled) return false;

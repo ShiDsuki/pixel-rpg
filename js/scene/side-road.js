@@ -43,6 +43,13 @@ const SIDE_SET = {
   fields:{road:"#7a6448", mid:[["tree", "#b07a28"], ["tree", "#a8721f"], ["tree", "#8a8a2e"]], near:[["bush", "#6a6a2a"], ["rock"], ["hay"], ["bush", "#7a6a2a"]], fg:[["tuft", "#c8983c"], ["tuft", "#a87a2a"], ["tuft", "#dcaa4a"]]},
   forest:{road:"#5a4a36", mid:[["pine", "#24321f"], ["pine", "#2a3a24"], ["tree", "#3e5a2a"]], near:[["bush", "#3e5a2a"], ["stump"], ["mush"], ["bush", "#34502a"]], fg:[["tuft", "#3e5a2a"], ["tuft", "#5e6a2e"]]},
 };
+/* places whose pictures do not exist yet: plain bands of colour, the name of the missing picture stands under the hero's name */
+const STUB_SET = {
+  swamp:{road:"#4a4636", mid:[["dead"], ["dead"], ["bush", "#4a5a3a"]], near:[["bush", "#4e5e34"], ["stump"]], fg:[["tuft", "#6a7240"], ["tuft", "#55603a"]], far:"#5a6858", back:"#465040", grd:"#3c4430"},
+  fortress:{road:"#6a645c", mid:[], near:[["rock"], ["bush", "#5a5a3a"], ["rock"]], fg:[["tuft", "#6a6a3e"]], far:"#77716c", back:"#5a5552", grd:"#4e4c3c"},
+  monastery:{road:"#75695a", mid:[["tree", "#5e7a3a"]], near:[["bush", "#5a6a34"], ["rock"]], fg:[["tuft", "#6a7a3a"]], far:"#8a8a84", back:"#a59c8c", grd:"#55602f"},
+  cave:{road:"#4c443e", mid:[], near:[["rock"], ["rock"]], fg:[], far:"#2c2624", back:"#1e1a19", grd:"#3a3330", roof:true},
+};
 const WINTER_SET = {
   town:{road:"#a4a2a8", mid:[], near:[], fg:[["drift"], ["tuft", "#7a7466"], ["drift"]]},
   fields:{road:"#aeb2c0", mid:[["dead"], ["pine", "#24302a", 1], ["dead"]], near:[["bush", "#7e8a80"], ["rock", 0, 1], ["drift"], ["hay"]], fg:[["drift"], ["tuft", "#8a8068"], ["drift"]]},
@@ -65,7 +72,7 @@ const landFor = (key = loc().key) => {
   return LAND[a[((state.stats.days || 0) + i * 3 + spot) % a.length]];
 };
 const sideSet = key => {
-  const base = (winter() && WINTER_SET[key]) || (season().key === "autumn" && AUTUMN_SET[key]) || SIDE_SET[key] || SIDE_SET.fields, land = landFor(key);
+  const base = (winter() && WINTER_SET[key]) || (season().key === "autumn" && AUTUMN_SET[key]) || SIDE_SET[key] || STUB_SET[key] || SIDE_SET.fields, land = landFor(key);
   return land ? {...base, mid:[], road:land.road} : base;
 };
 /* hard alpha edges so scaled sprites stay crisp pixel art */
@@ -180,6 +187,10 @@ function sideBackdrop(S, hor, gy){
     }
     /* street lamp by the road */
     { const lx = Math.round(W * .08); ctx.fillStyle = S.c("#2a2420"); ctx.fillRect(lx, gy - 15, 1, 14); ctx.fillRect(lx, gy - 15, 3, 1); ctx.fillStyle = "#ffd890"; ctx.fillRect(lx + 2, gy - 14, 1, 2); S.anchors.candles.push([lx + 2, gy - 13]); }
+  } else if (STUB_SET[key]) {
+    const T = STUB_SET[key], snow = wint && !T.roof, rect = (c, y, h, depth = 0) => { ctx.fillStyle = S.c(c, depth); ctx.fillRect(0, Math.round(y), W, Math.ceil(h)); };
+    if (T.roof) { rect(T.back, 0, H); rect(T.far, H * .16, gy - H * .16); } else { rect(T.far, hor - 4, gy - hor, .5); rect(T.back, hor + 6, gy - hor, .2); }
+    rect(snow ? "#d4d8e4" : T.grd, gy - 3, H);
   } else {
     /* sky: transparent here, the layered sky canvas shows through */
     const land = landFor(key);
@@ -310,7 +321,7 @@ function sideBuild(S){
   SIDE.fgIndex = 2;
   for (const L of SIDE.layers) { if (!L.imgs.length) continue; let x = -r() * 20; while (x < W + 40) { const img = pk(S, L.imgs); L.items.push({img, x}); x += img.width + L.gap[0] + r() * (L.gap[1] - L.gap[0]); } }
   SIDE.clouds = [];
-  SIDE.skyOn = true;
+  SIDE.skyOn = !P.inside(state);
   SIDE.camp = atFire();
   if (SIDE.camp) {
     const {ctx} = S, fx = Math.round(W * .58);
@@ -326,5 +337,5 @@ function sideBuild(S){
   }
   SIDE.birds = []; SIDE.nextBird = 0; SIDE.rng = r;
   const ph = S.P.key; SIDE.lamp = ph === "night" ? .55 : ph === "dusk" ? .32 : .12;
-  SIDE.birdsOk = ph !== "night" && !/storm|blizzard|rain/.test(S.w);
+  SIDE.birdsOk = SIDE.skyOn && ph !== "night" && !/storm|blizzard|rain/.test(S.w);
 }

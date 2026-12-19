@@ -28,10 +28,10 @@ function renderArena(){
   spriteImg($("#heroCamp"), "rest");
   $("#hero").classList.toggle("guard", fight && !!s.defending);
   $("#hero").classList.toggle("down", s.mode === "dead");
-  const W = wx(), L = loc(), wIcon = s.weather === "clear" && s.time !== 3 ? "sun" : W.icon;
+  const W = wx(), L = loc(), wIcon = wxKey() === "clear" && s.time !== 3 ? "sun" : W.icon;
   const rest = Math.ceil(restLeft() / 60000), inn = s.inn && L.town;
-  $("#plateL").innerHTML = `<span class="sub">${L.name}${inn ? " · трактир" : ""}</span><b>${esc(s.name)}</b><span class="sub">${whereLine()}</span><button class="wx-chip" data-wx-info aria-label="Погода: ${W.name}">${icon(wIcon)}${phase().name} · ${hhmm(gameHour())} · ${W.name}</button>${rest ? `<span class="buff" title="Бонус за отдых в трактире">${icon("star")}+5% опыта · ${rest} мин</span>` : ""}`;
-  const sc = $("#sleepClock"); sc.hidden = !(s.sleeping && (inn || atFire()));
+  $("#plateL").innerHTML = `<span class="sub">${L.name}${inn ? " · трактир" : ""}</span><b>${esc(s.name)}</b><span class="sub">${whereLine()}</span><button class="wx-chip" data-wx-info aria-label="Погода: ${W.name}">${icon(wIcon)}${phase().name} · ${hhmm(gameHour())} · ${W.name}</button>${L.stub ? `<span class="tag">рисунок: ${L.stub}</span>` : ""}${rest ? `<span class="buff" title="Бонус за отдых в трактире">${icon("star")}+5% опыта · ${rest} мин</span>` : ""}`;
+  const sc = $("#sleepClock"); sc.hidden = !(s.sleeping && (inn || L.haven || atFire()));
   if (!sc.hidden) sc.innerHTML = `<b>${hhmm(gameHour())}</b><span>сон до ${hhmm(s.restTo ?? 7)}</span>`;
   if (fight) {
     const uid = e.uid || e.key;

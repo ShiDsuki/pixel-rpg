@@ -2,6 +2,7 @@
 /* ================= the road on this screen: what is under way and the buttons of a place ================= */
 const secs = ms => Math.max(1, Math.ceil(ms / 1000)) + " с";
 function whereLine(s = state){
+  if (P.inside(s)) return `рубеж ${s.place.frontier} · ${P.denOf(s).under}`;
   if (s.place) return `рубеж ${s.place.frontier} · рекорд ${s.record}`;
   return s.record ? `рекорд: рубеж ${s.record}` : "путь ещё не начат";
 }
@@ -9,7 +10,7 @@ function whereLine(s = state){
 /* --- buttons --- */
 function actHTML(){
   const s = state, a = s.act, all = P.total(s), left = P.left(s, clock());
-  const name = a.kind === "work" ? "Снимаете засов…" : a.kind === "explore" ? loc().going + "…" : a.to.camp ? "Дорога к главному огню" : `Дорога к рубежу ${a.to.n}`;
+  const name = a.kind === "work" ? (a.what === "kindle" ? "Разжигаете старую печь" : PLACES[s.place.kind].ways.find(w => w.id === a.what).work) + "…" : a.kind !== "road" ? loc().going + "…" : a.to.camp ? "Дорога к главному огню" : a.to.fire ? "Дорога: " + s.fires.find(f => f.id === a.to.fire).name : `Дорога к рубежу ${a.to.n}`;
   const h = `<div class="trip wide" style="--trip-dur:${all}ms;--trip-delay:${-(all - left)}ms">${icon(a.kind === "work" ? "chest" : "torch")}<span>${name}</span><b id="actLeft">${secs(left)}</b></div>`;
   return a.kind === "road" ? h : h + BTN("stop", "tent", "Остановиться", {cls:"wide"});
 }
@@ -20,24 +21,39 @@ function campHTML(){
     + BTN("chest", "chest", "Сундук") + BTN("smith", "axe", "Кузнец")
     + BTN("board", "scroll", "Задания", {small:ready ? "награда" : s.offers.length || ""}) + BTN("tavern", "moon", "Трактир") + `</div>`;
 }
+/* a settlement whose fire the lantern knows */
+function havenHTML(){
+  const s = state, L = loc(), cure = WORLD.healPrice(s);
+  if (s.sleeping) return BTN("noop", "moon", `Вы спите в тепле… ${hhmm(gameHour())}`, {cls:"wide", dis:true, small:"до " + hhmm(s.restTo ?? 5)}) + BTN("wake", "sun", "Проснуться", {cls:"wide"});
+  return BTN("lantern", "torch", "Выйти в путь", {cls:"primary tight"}) + BTN("prep", "swords", "Подготовка", {cls:"tight"}) + `<div class="services${L.smith || L.heal ? " two" : ""}">` + BTN("lodging", "moon", "Ночлег") + BTN("shop", "coins", "Лавка")
+    + (L.smith ? BTN("smith", "axe", "Кузнец") : "") + (L.heal ? BTN("heal", "heal", "Лекарь", {dis:!cure || s.gold < cure, small:cure ? cure + " зол." : ""}) : "") + BTN("talk", "chat", "Разговор") + `</div>`;
+}
+function denHTML(){
+  const q = state.place.den, L = loc();
+  return (q.done ? "" : BTN("delve", "torch", "Идти глубже", {cls:"primary tight timed", small:L.seconds + " с"}) + BTN("camp", "tent", "Привал")) + BTN("ascend", "chev", "Подняться наверх", {cls:"wide" + (q.done ? " primary" : "")})
+    + `<div class="chips way-note">${q.done ? "Здесь всё осмотрено" : q.step ? `Пройдено: ${q.step}. Дорогу дальше по рубежам здесь не ищут` : "Дорогу дальше по рубежам здесь не ищут"}</div>`;
+}
 function placeHTML(){
-  const s = state, p = s.place, L = loc(); if (!p) return "";
-  let h = BTN("explore", "torch", "Исследовать", {cls:p.found && p.open ? "" : "primary", small:L.seconds + " с"}) + BTN("camp", "tent", "Привал");
-  if (P.errandOpen(s)) h += BTN("errand", "claw", "К старику");
-  if (!p.open) h += BTN("bolt", "chest", "Снять засов", {cls:P.errandOpen(s) ? "tight" : "wide", small:BALANCE.path.work.bolt + " с"});
-  if (p.found) h += BTN("onward", "map", "Путь дальше", {cls:"wide" + (p.open ? " primary" : ""), small:p.open ? "рубеж " + (p.frontier + 1) : "закрыт на засов"});
-  else h += `<div class="chips" style="justify-content:center;color:var(--ink-faint);font-size:13px;min-height:0">Путь дальше ещё не найден${L.gate && p.open ? ", но засов уже снят" : ""}</div>`;
+  const s = state, p = s.place, L = loc(); if (!p) return ""; if (P.inside(s)) return denHTML();
+  const G = L.gate, more = [];
+  for (const w of P.ways(s)) more.push([`way:${w.id}`, w.icon, w.label, {small:w.cost ? w.cost + " зол." : w.work ? BALANCE.path.work[w.id] + " с" : w.small, dis:w.cost > s.gold}]);
+  if (P.canDescend(s)) more.push(["descend", "chev", DENS[p.den.id].entry, {small:p.den.step ? "вы там уже были" : "спуск"}]);
+  if (P.canAskHosts(s)) more.push(["hosts", "fire", "К очагу", {small:"старый огонь"}]);
+  let h = BTN("explore", "torch", "Исследовать", {cls:"tight timed" + (p.found && p.open ? "" : " primary"), small:L.seconds + " с"}) + BTN("camp", "tent", "Привал");
+  h += more.map(([k, ic, t, o], i) => BTN(k, ic, t, {...o, cls:"way" + (more.length % 2 && i === more.length - 1 ? " wide" : "")})).join("");
+  if (p.found) h += BTN("onward", "map", "Путь дальше", {cls:"wide" + (p.open ? " primary" : ""), small:p.open ? "рубеж " + (p.frontier + 1) : G.short});
+  else h += `<div class="chips way-note">Путь дальше ещё не найден${G && p.open ? `. ${G.open}` : ""}</div>`;
   return h;
 }
 function leaveNote(p){
-  const rest = [!p.found ? "путь дальше не найден" : "найденный путь", L_GATE(p)].filter(Boolean);
+  const rest = [!p.found ? "путь дальше не найден" : "путь дальше найден", L_GATE(p), p.den && p.den.seen && !p.den.done && "подземелье не пройдено", p.fire && p.fire.met && !p.fire.known && "старый очаг не запомнен"].filter(Boolean);
   return `<p class="note">Позади останется: ${PLACES[p.kind].name.toLowerCase()}, рубеж ${p.frontier} (${rest.join(", ")}). Вернуться именно в это место будет нельзя, для рубежа найдётся другое.</p>`;
 }
-const L_GATE = p => PLACES[p.kind].gate ? p.open ? "снятый засов" : "закрытый засов" : "";
+const low = t => t[0].toLowerCase() + t.slice(1), L_GATE = p => { const G = PLACES[p.kind].gate; return G ? p.open ? low(G.open) : G.short : ""; };
 Object.assign(ACTIONS, {
   onward(){
     const p = state.place; if (!p || !p.found) return;
-    if (!p.open) return openSheet(sheetHead("map", `${loc().name} · рубеж ${p.frontier}`, "Путь дальше") + `<p>${loc().way}</p><p class="note">Двор закрыт на засов. Снимите его сами${p.host ? " или помогите старику с крысой" : ""}.</p>`, [{label:"Понятно", fn:() => {}}]);
+    if (!p.open) return openSheet(sheetHead("map", `${loc().name} · рубеж ${p.frontier}`, "Путь дальше") + `<p>${loc().way}</p><p class="note">${loc().gate.shut}</p><p>Что можно сделать: ${P.ways(state).map(w => low(w.label)).join(", ") || "осмотреться"}${p.den && PLACES[p.kind].dens && DENS[p.den.id].opens && !p.den.done ? ". Говорят, помочь может и тот, кто стучит внизу" : ""}.</p>`, [{label:"Понятно", fn:() => {}}]);
     openSheet(sheetHead("map", `${loc().name} · рубеж ${p.frontier}`, "Путь дальше") + `<p>Дорога открыта. Впереди рубеж ${p.frontier + 1}${p.frontier + 1 > state.record ? ", там вы ещё не были" : ""}. Можно остаться и ещё поискать добычу: путь никуда не денется.</p>${leaveNote(p)}`,
       [{label:"Идти дальше", icon:"torch", cls:"primary", fn:() => send({k:"onward"})}, {label:"Остаться", fn:() => {}}]);
   },

@@ -52,7 +52,7 @@ function musicKey(){
   if (s.inn && L.town) return winter() ? "innNY" : "inn";
   if (L.town && winter()) return "townNY";
   if (L.main) return "town";
-  return TUNES[L.key] ? L.key : null;
+  const k = L.tune || L.key; return TUNES[k] ? k : null;
 }
 function sndTune(){
   const c = SND.ctx, key = musicKey();
@@ -77,7 +77,7 @@ function sndTune(){
 }
 function sndAmbient(force){
   const c = SND.ctx; if (!c) return;
-  const s = state, L = loc(), W = s.weather, m = s.mode;
+  const s = state, L = loc(), W = wxKey(), m = s.mode;
   const key = [m, s.loc, W, s.time, !!s.inn, !!s.sleeping].join("|"); if (key === SND.key && !force) return; SND.key = key;
   const v = {wind:0, rain:0, drone:0, dread:0, fire:0, chatter:0};
   if (m === "dead") v.drone = .5;
@@ -90,7 +90,7 @@ function sndAmbient(force){
   }
   else {
     v.drone = s.time === 3 ? .8 : .45;
-    v.wind = W === "blizzard" ? 1.6 : /snow|frost|storm/.test(W) ? 1.1 : L.town ? .35 : .75;
+    v.wind = W === "blizzard" ? 1.6 : /snow|frost|storm/.test(W) ? 1.1 : W === "under" ? .15 : L.town ? .35 : .75;
     if (W === "rain") v.rain = .8; if (W === "storm") v.rain = 1.1;
     if (m === "combat") { v.dread = 1; v.drone *= .7; }
     if (atFire()) { v.fire = 1; v.wind *= .4; }

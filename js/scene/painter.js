@@ -17,7 +17,7 @@ const rgb = (c, a) => a == null ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : `
 const CLOUDY = {overcast:.55, rain:.72, storm:.85, fog:.6, snow:.5, blizzard:.82};
 
 function makePainter(ctx, W, H, seed){
-  const L = loc(), P = phase(), w = state.weather;
+  const L = loc(), P = phase(), w = wxKey();
   const cloud = CLOUDY[w] || 0, night = P.key === "night";
   const light = P.light, amb = P.amb * (1 - cloud * .28);
   const greyT = w === "snow" || w === "blizzard" ? [200, 205, 215] : w === "storm" ? [52, 58, 70] : w === "fog" ? hx(P.haze) : [118, 128, 130];
@@ -106,7 +106,7 @@ let bgKey = "";
 function paintBg(){
   const {W, H} = artSize(); if (!W) return;
   const L = loc(), scene = state.inn && L.town ? "sideinn" : atFire() ? "sidecamp" : "side";
-  const spot = state.place ? state.place.id : 0, key = [scene, L.key, L.main ? "m" : spot, state.time, state.weather, season().key, state.stats.days || 0, W, H].join("|");
+  const spot = state.place ? state.place.id : 0, key = [scene, L.key, L.stub, wxKey(), L.main ? "m" : spot, state.time, state.weather, season().key, state.stats.days || 0, W, H].join("|");
   if (key === bgKey) return;
   const c = $("#bg"); c.width = W; c.height = H;
   const ctx = c.getContext("2d");

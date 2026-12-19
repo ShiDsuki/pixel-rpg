@@ -73,16 +73,20 @@ async function netSend(cmd, done){
   for (;;) { r = await insist("act", body); if (r.status !== 401) break; try { await netLogin(false); } catch { return; } }
   const v = r.v; setBusy(false);
   if (r.status === 409 && v.state) {
-    takeOver(v.state, v.rev); if (cmd.k !== "tick" && cmd.k !== "prefs") netNote("Герой уже сделал другое на другом вашем устройстве. Показываем, что сейчас."); return;
+    takeOver(v.state, v.rev, v.moves); if (cmd.k !== "tick" && cmd.k !== "prefs") netNote("Герой уже сделал другое на другом вашем устройстве. Показываем, что сейчас."); return;
   }
   if (r.status !== 200) return done && done(false);
   NET.rev = Math.max(NET.rev, v.rev);
   receive(v, ok => { done && done(ok); });
 }
-/* the hero has moved on another device: show him as he is now */
-function takeOver(h, rev){
-  if (rev <= NET.rev) return; if (busy) { NET.stash = {state:h, rev}; return; }
-  NET.rev = rev; state = keepOwn(h); endTrip(); closeSheet(); techOpen = false; bgKey = ""; renderLog(); commit();
+/* the hero has moved on another device: play what happened there, or just show him as he is now if this screen is too far behind */
+function takeOver(h, rev, moves){
+  if (rev <= NET.rev) return; if (busy) { NET.stash = {state:h, rev, moves}; return; }
+  /* only the moves this screen has not shown yet, and only if none of them is missing */
+  let at = NET.rev; const cues = []; for (const m of moves || []) if (m.from === at) { cues.push(...m.cues); at = m.rev; }
+  const live = at === rev && !document.hidden; NET.rev = rev;
+  if (live) { closeSheet(); techOpen = false; return receive({ok:true, changed:true, state:h, cues}); }
+  state = keepOwn(h); endTrip(); closeSheet(); techOpen = false; bgKey = ""; renderLog(); commit();
 }
 const prefsNow = () => Object.fromEntries(WORLD.PREF_KEYS.filter(k => state[k] !== undefined).map(k => [k, state[k]])), prefsSig = () => JSON.stringify(prefsNow());
 function prefsChanged(){
@@ -98,7 +102,7 @@ async function netFeed(){
     if (r.status === 401) { try { await netLogin(false); } catch { break; } continue; }
     if (r.status !== 200) { await pause(Math.min(15000, 1000 * 2 ** bad++)); continue; }
     bad = 0; if (r.v.reset) { NET.chatAt = 0; continue; }
-    if (r.v.chat) hearChat(r.v.chat); if (r.v.state) takeOver(r.v.state, r.v.rev);
+    if (r.v.chat) hearChat(r.v.chat); if (r.v.state) takeOver(r.v.state, r.v.rev, r.v.moves);
     if (NET.stash) await pause(600);
   }
   NET.feeding = false;

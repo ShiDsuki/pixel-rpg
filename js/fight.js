@@ -2,12 +2,12 @@
 /* ================= the buttons of a fight ================= */
 let techOpen = false; /* the list of three techniques is on the buttons; opening it costs nothing */
 const INTENT = {
-  hit:["sword", "Обычный удар"], heavy:["swords", "Тяжёлый замах"], rush:["run", "Готовит рывок"], close:["boots", "Подходит ближе"], guard:["shield", "Закрывается"],
+  hit:["sword", "Обычный удар"], heavy:["swords", "Тяжёлый замах"], rush:["run", "Готовит рывок"], close:["boots", "Подходит ближе"], guard:["shield", "Закрывается"], rest:["star", "Открыт для удара"], aim:["torch", "Целится"], shot:["swords", "Готов выстрелить"],
 };
 function intentHTML(){
-  const s = state, e = s.enemy, [ic, t] = e.frozen ? ["snow", "Пропустит ход"] : INTENT[e.plan];
+  const s = state, e = s.enemy, [ic, t] = e.frozen ? ["snow", "Пропустит ход"] : INTENT[e.plan], own = !e.frozen && (ENEMIES[e.key].tell || {})[e.plan];
   const f = s.fight, extra = [f.windup && "замах готов", !f.windup && f.next > 1 && "ваш удар усилен", f.gust && "порыв ветра", X.hidden(s) && "в тумане"].filter(Boolean)[0];
-  return `<div class="intent ${e.frozen ? "" : e.plan}" role="status">${icon(ic)}<span>${t}</span><em>${extra ? extra + " · " : ""}${e.far ? "далеко" : "вплотную"}</em></div>`;
+  return `<div class="intent ${e.frozen ? "" : e.plan}" role="status">${icon(ic)}<span>${own || t}</span><em>${extra ? extra + " · " : ""}${e.far ? "далеко" : "вплотную"}</em></div>`;
 }
 /* what a technique costs and what the moment means for it */
 function techHTML(id){

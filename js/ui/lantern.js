@@ -1,10 +1,10 @@
 "use strict";
 /* ================= the lantern: known fires, the way out, places left behind; the chest of the main camp ================= */
 const LAMP = {tab:"out", n:1};
-const ROAD_WHY = {lantern:"Сначала возьмите фонарь у смотрителя.", closed:"До этого рубежа вы ещё не дошли.", closer:"Из этого места фонарь ведёт только ближе к огню."};
+const ROAD_WHY = {lantern:"Сначала возьмите фонарь у смотрителя.", closed:"До этого рубежа вы ещё не дошли.", inside:"Сначала поднимитесь наверх.", closer:"Из этого места фонарь ведёт только ближе к огню."};
 function busyWhy(){
   const s = state;
-  return s.mode === "combat" ? "Сначала закончите бой." : s.mode === "dead" ? "Сначала нужно очнуться." : s.sleeping ? "Вы спите. Дорога подождёт." : s.ask ? "Сначала решите, что ответить." : s.act ? s.act.kind === "road" ? "Вы уже в пути." : "Сначала закончите начатое." : s.mode === "camp" ? "Сначала сверните привал." : s.inn ? "Сначала выйдите из трактира." : "";
+  return s.mode === "combat" ? "Сначала закончите бой." : s.mode === "dead" ? "Сначала нужно очнуться." : s.sleeping ? "Вы спите. Дорога подождёт." : s.ask ? "Сначала решите, что ответить." : s.act ? s.act.kind === "road" ? "Вы уже в пути." : "Сначала закончите начатое." : s.mode === "camp" ? "Сначала сверните привал." : P.inside(s) ? "Под землёй уголёк молчит. Сначала поднимитесь наверх." : s.inn ? "Сначала выйдите из трактира." : "";
 }
 const strength = n => { const e = R.makeEnemy({...state, weather:"clear"}, "bandit", n); return `Враги здесь: около ${e.max} здоровья, обычный удар около ${Math.round(e.atk * BALANCE.fight.blow.hit)} до брони.`; };
 function showLantern(tab){
@@ -17,6 +17,7 @@ function showLantern(tab){
   if (LAMP.tab === "fires") {
     const row = (name, txt, btn) => `<div class="quest"><b>${icon("fire")}${name}</b>${btn}<p>${txt}</p></div>`;
     body += row("Главный лагерь", "Костёр, сундук, торговец и кузнец. Рядом рубежи 1–9. По дороге одна или две встречи.", s.loc === "camp" ? `<button class="btn" disabled><span>Вы здесь</span></button>` : `<button class="btn" data-home${why ? " disabled" : ""}><span>${T.home} с</span></button>`);
+    for (const f of s.fires) body += row(f.name, `${HAVENS[f.kind].about} Рядом рубеж ${f.frontier}, от него и встречи по дороге.`, s.haven === f.id ? `<button class="btn" disabled><span>Вы здесь</span></button>` : `<button class="btn" data-fire="${f.id}"${why ? " disabled" : ""}><span>${T.home} с</span></button>`);
     for (const h of P.hearths(s).reverse()) body += row(`Путевой очаг ${h}`, `Отсюда расходятся дороги к рубежам ${h}–${h + BALANCE.path.hearthEvery - 1}.`, `<button class="btn" data-hearth="${h}"${h > max ? " disabled" : ""}><span>Выбрать</span></button>`);
     body += `<p class="note">Следующий очаг загорится сам, когда вы впервые войдёте на рубеж ${P.hearthFor(s.record) + BALANCE.path.hearthEvery}.</p>`;
   } else if (p && max < 1) body += `<p>Ближе к огню только сам лагерь. Откройте «Знакомые огни», чтобы вернуться к нему.</p>`;
@@ -33,6 +34,7 @@ function showLantern(tab){
     if (b = q("[data-lamp]")) { if (b.dataset.lamp === "notes") openBook("map"); else showLantern(b.dataset.lamp); return true; }
     if (b = q("[data-n]")) { LAMP.n = +b.dataset.n; showLantern("out"); return true; }
     if (b = q("[data-hearth]")) { LAMP.n = +b.dataset.hearth; showLantern("out"); return true; }
+    if (b = q("[data-fire]")) { askRoad({fire:+b.dataset.fire}); return true; }
     if (q("[data-home]")) { askRoad({camp:true}); return true; }
     return false;
   });
@@ -40,13 +42,13 @@ function showLantern(tab){
 /* leaving a place ends its story: show what stays behind, then ask */
 function askRoad(to){
   const p = state.place; if (!p) return closeSheet(), setOut(to);
-  openSheet(sheetHead("torch", "Фонарь", to.camp ? "Вернуться к главному огню" : `Отойти на рубеж ${to.n}`) + leaveNote(p) + `<p class="note">Рекорд останется при вас: рубеж ${state.record}.${to.camp ? ` Дорога займёт ${BALANCE.path.road.home} секунд, бой её приостановит.` : ""}</p>`,
+  openSheet(sheetHead("torch", "Фонарь", to.camp ? "Вернуться к главному огню" : to.fire ? "Отправиться к знакомому огню" : `Отойти на рубеж ${to.n}`) + leaveNote(p) + `<p class="note">Рекорд останется при вас: рубеж ${state.record}.${to.camp || to.fire ? ` Дорога займёт ${BALANCE.path.road.home} секунд, бой её приостановит.` : ""}</p>`,
     [{label:"В дорогу", icon:"torch", cls:"primary", fn:() => setOut(to)}, {label:"Передумать", fn:() => {}}]);
 }
 function setOut(to){
   const s = state, why = P.roadBlock(s, to);
   if (why) { say("warn", ROAD_WHY[why] || busyWhy() || "Сейчас не получится."); return commit(); }
-  send({k:"go", n:to.camp ? "camp" : to.n});
+  send(to.fire ? {k:"go", fire:to.fire} : {k:"go", n:to.camp ? "camp" : to.n});
 }
 
 /* --- the chest --- */
@@ -69,9 +71,9 @@ function showChest(){
 function showTest(){
   const s = state, t = s.test || {}, put = (act, b, p) => `<div class="quest"><b>${b}</b><button class="btn" data-t="${act}"><span>Включить</span></button><p>${p}</p></div>`;
   openSheet(sheetHead("gear", `Время ×${t.speed || 1}${t.find ? " · путь найдётся" : ""}`, "Проверка") + put("slow", "Обычное время", "Как у игроков.") + put("fast", "Время ×10", "Действия и дороги, начатые после этого, идут в десять раз быстрее.")
-    + put("find", "Найти путь", "Ближайшее исследование найдёт путь наверняка. Один раз.") + put("nine", "Начать у рубежа 9", "Рекорд станет 9, герой окажется на новом месте девятого рубежа."), [{label:"Закрыть", fn:() => {}}], ev => {
+    + put("find", "Найти путь", "Ближайшее исследование найдёт путь наверняка. Один раз.") + put("nine", "Начать у рубежа 9", "Рекорд станет 9, герой окажется на новом месте девятого рубежа.") + Object.keys(PLACES).filter(k => PLACES[k].wild).map(k => put(k, PLACES[k].name, "Сразу оказаться в таком месте.")).join(""), [{label:"Закрыть", fn:() => {}}], ev => {
     const b = ev.target.closest("[data-t]"); if (!b) return false;
-    const what = b.dataset.t; if (what === "nine") closeSheet();
-    send({k:"test", what}, what === "nine" ? null : again(showTest)); return true;
+    const what = b.dataset.t; const move = !/slow|fast|find/.test(what); if (move) closeSheet();
+    send({k:"test", what}, move ? null : again(showTest)); return true;
   });
 }

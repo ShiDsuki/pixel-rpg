@@ -3,7 +3,7 @@
 const WXFX = {sig:null, parts:[], bolts:[], flash:0, W:0, H:0, t:0, nextStrike:0, anchors:{smoke:[], candles:[], fire:null}, embers:[], puffs:[], lastEmber:0, lastPuff:0};
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function wxSeed(){
-  const W = WXFX.W, H = WXFX.H, R = Math.random, P = [], w = state.weather, ph = phase().key, L = loc();
+  const W = WXFX.W, H = WXFX.H, R = Math.random, P = [], w = wxKey(), ph = phase().key, L = loc();
   const add = (n, f) => { for (let i = 0; i < n; i++) P.push(f()); };
   if (state.inn && L.town) { add(12, () => ({k:"dust", x:R() * W, y:R() * H, v:1 + R() * 2, ph:R() * 6.3})); WXFX.parts = P; return; }
   if (w === "rain" || w === "storm") add(w === "storm" ? 110 : 70, () => ({k:"rain", x:R() * W * 1.3, y:R() * H, v:150 + R() * 80}));
@@ -28,7 +28,7 @@ function wxFrame(now){
   if (document.hidden || state.view === "sheet") return;
   const c = $("#wx"), {W, H} = artSize(); if (!c || !W) return;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; WXFX.W = W; WXFX.H = H; WXFX.sig = null; }
-  const sig = [state.weather, state.time, state.loc, state.place ? state.place.id : 0, sideOn(), !!state.inn].join("|");
+  const sig = [wxKey(), state.time, state.loc, state.place ? state.place.id : 0, sideOn(), !!state.inn].join("|");
   if (WXFX.sig !== sig) { wxSeed(); WXFX.sig = sig; }
   const ctx = c.getContext("2d"), T = now / 1000, k = reduceMotion ? 0 : dt, R = Math.random;
   const px = (x, y, col, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(x | 0, y | 0, w, h); };
@@ -93,7 +93,7 @@ function wxFrame(now){
   if (inn && state.sleeping) { ctx.fillStyle = "rgba(6,5,10,.62)"; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 3; i++) { const t = (T * .4 + i / 3) % 1, zx = W * .62 + t * 10 + Math.sin(T * 2 + i) * 2, zy = H * .32 - t * 16, a = Math.sin(t * Math.PI);
       ctx.fillStyle = `rgba(216,204,180,${a})`; ctx.fillRect(zx | 0, zy | 0, 3, 1); ctx.fillRect(zx + 1 | 0, zy + 1 | 0, 1, 1); ctx.fillRect(zx | 0, zy + 2 | 0, 3, 1); } }
-  if (state.weather === "storm" && !reduceMotion && !inn && now > WXFX.nextStrike) {
+  if (wxKey() === "storm" && !reduceMotion && !inn && now > WXFX.nextStrike) {
     if (WXFX.nextStrike) { strike(.15 + R() * .7, .45 + R() * .2); snd("thunder"); }
     WXFX.nextStrike = now + 5000 + R() * 7000;
   }

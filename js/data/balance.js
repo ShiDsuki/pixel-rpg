@@ -7,9 +7,11 @@ const BALANCE = {
   path:{
     find:.05,                 /* chance of the way onward for one finished exploration: never grows, never guaranteed */
     hearthEvery:10, notes:40, fallGold:.2,
-    work:{bolt:15},           /* seconds */
+    work:{bolt:15, sneak:30, poles:30, trail:30, bricks:40, kindle:40},   /* seconds */
     road:{home:90, out:30, first:10, homeMeets:[1, 2], outMeets:[0, 1], foe:.6}, /* seconds of walking, meetings on the way */
-    events:{foe:.4, item:.18, coins:.14, trap:.05, lore:.23}, nightFoe:.08,
+    events:{foe:.4, item:.18, coins:.14, trap:.05, lore:.23, den:.14, hearth:.16, ask:.07}, nightFoe:.08, /* the last three only while there is something left to meet */
+    again:.4,                 /* how readily the kind of place just left comes again */
+    den:{foe:.5, loot:.25, trap:.1, lore:.15, fork:.5, chest:.6}, hoard:{items:2, coins:[18, 32]}, trick:.6,
   },
   loot:[                      /* from = first frontier where it can be found, w = how often */
     {id:"hp_potion", from:1, w:24}, {id:"mp_potion", from:1, w:14}, {id:"gloves", from:1, w:6}, {id:"boots", from:1, w:6}, {id:"bone_dagger", from:1, w:6},
@@ -24,7 +26,7 @@ const BALANCE = {
   practice:{range:10},
   fight:{
     style:{hit:.5, heavy:.2, rush:.15, guard:.15}, /* how often an enemy does what; its own "style" overrides */
-    blow:{hit:1.25, heavy:2.5, rush:1.7}, foeGuard:.5, gust:.5,
+    blow:{hit:1.25, heavy:2.5, rush:1.7, shot:2.2}, open:1.5 /* a blow at an enemy who has opened */, foeGuard:.5, gust:.5,
     stepIn:.6, bowNear:.9, fleeFar:.25,             /* striking while closing in; shooting at arm's length */
     kit:{fist:.6, sword:1.05, great:1.15, dagger:.95, bow:1}, daggerDodge:.15, daggerCrit:.06,
   },

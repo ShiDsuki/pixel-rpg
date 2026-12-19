@@ -21,6 +21,7 @@ function receive(r, done){
 /* what belongs to this screen and not to the game */
 function keepOwn(h){
   for (const k of ["view", "logTab", "chat", ...WORLD.PREF_KEYS]) if (state[k] !== undefined) h[k] = state[k];
+  h.fires = h.fires || []; h.signs = h.signs || {}; /* a server started before stage 4 does not send them */
   return h;
 }
 /* a sheet is drawn again after its button has worked, unless the player has closed it meanwhile */
@@ -30,7 +31,7 @@ const again = fn => { const ov = $("#ov"); return () => { if (ov && $("#ov") ===
 function beatClock(){
   const s = state, a = s.act, now = clock();
   if (busy || CLOUD.adopting || CLOUD.kicked || ONLINE && !NET.ready) return;
-  if (ONLINE && NET.stash) { const x = NET.stash; NET.stash = null; return takeOver(x.state, x.rev); }
+  if (ONLINE && NET.stash) { const x = NET.stash; NET.stash = null; return takeOver(x.state, x.rev, x.moves); }
   if (performance.now() >= LINK.hush && WORLD.due(s, now)) { LINK.hush = performance.now() + (ONLINE ? 900 : 0); return send({k:"tick"}); }
   if (!a || P.onHold(s)) return;
   if (a.kind !== "work" && performance.now() >= WALK.until) heroWalkFor(Math.max(1, P.left(s, now)));

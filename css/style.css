@@ -649,3 +649,10 @@ body::after{display:none}
 
 /* the line to the server is down or has something to say */
 #netBar{position:fixed;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 24px));top:calc(64px + env(safe-area-inset-top));z-index:40;padding:9px 12px;text-align:center;font-size:14px;line-height:1.3;color:#f0dcb0;background:#2a1c14;border:2px solid #7a4a2a}
+.way-note{justify-content:center;text-align:center;color:var(--ink-faint);font-size:13px;min-height:0}
+.btn.way{flex-wrap:wrap;gap:1px 6px;padding:5px 6px;line-height:1.1;min-height:0}.btn.way .ic{display:none}.btn.way span,.btn.way small{flex-basis:100%;text-align:center}
+.services.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plate .tag{text-shadow:0 1px 2px #000,0 0 3px #000}
+@media (max-width:420px){.btn.timed .ic{display:none}}
+/* many buttons at once: the scene gives way, the dock stays on the screen */
+.top{flex-shrink:1;min-height:150px}

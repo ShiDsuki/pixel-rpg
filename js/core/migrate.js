@@ -11,7 +11,7 @@ function forget(o){
   if (GONE.weather.includes(o.weather)) o.weather = "overcast";
   delete o.bossDone; delete o.dropped; return o;
 }
-const pathFields = () => ({record:0, lastFrontier:1, loc:"camp", place:null, places:0, act:null, ask:null, notes:[], chest:[], lantern:false});
+const pathFields = () => ({record:0, lastFrontier:1, loc:"camp", place:null, places:0, act:null, ask:null, notes:[], chest:[], lantern:false, fires:[], haven:0, signs:{}});
 const newHero = skills => ({
   schema:SCHEMA, name:"Странник", level:1, xp:0, hp:100, mp:50, gold:127,
   equip:{head:"hood", chest:"leather", weapon:"rusty_sword"},
