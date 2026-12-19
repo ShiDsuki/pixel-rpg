@@ -4,14 +4,14 @@
    learn = how practice teaches it: the mark is given once per won fight, "price" buys the same lesson in the main camp */
 const KITS = {fist:"Без оружия", sword:"Меч, свободная рука", shield:"Меч и щит", great:"Двуручное оружие", dagger:"Кинжал", bow:"Лук"};
 const TECH = {
-  deflect:{name:"Отвод", icon:"sword", kit:"sword", base:true, need:{cls:["sword"], free:true}, desc:"Парирует обычный удар и сразу отвечает. Тяжёлый удар пробивает отвод."},
-  feint:{name:"Финт", icon:"sword", kit:"sword", need:{cls:["sword"], free:true}, desc:"Обходит защиту врага и бьёт сильно. Если враг не закрылся, удар слабый.", learn:{mark:"deflect", n:5, txt:"Отвести обычный удар", price:120}},
+  deflect:{name:"Отвод", icon:"sword", kit:"sword", base:true, need:{cls:["sword"], free:true}, desc:"Парирует обычный удар, сразу отвечает и усиливает «Финт» на следующий ход. Тяжёлый удар пробивает отвод."},
+  feint:{name:"Финт", icon:"sword", kit:"sword", need:{cls:["sword"], free:true}, desc:"Сильный удар в обход поднятой защиты или сразу после удачного «Отвода». В другое время чуть слабее обычного.", learn:{mark:"deflect", n:5, txt:"Отвести обычный удар", price:120}},
   rim:{name:"Кромка щита", icon:"shield", kit:"shield", base:true, need:{shield:true}, desc:"Срывает замах или рывок, встречает врага, который подходит. Против обычного удара бьёт слабо, издали не достаёт."},
   bulwark:{name:"Глухая оборона", icon:"shield", kit:"shield", need:{shield:true}, desc:"Почти полностью закрывает от удара. Принятый удар усиливает вашу следующую атаку.", learn:{mark:"rim", n:5, txt:"Сорвать замах или рывок кромкой щита", price:120}},
   halfsword:{name:"Полумеч", icon:"axe", kit:"great", base:true, need:{cls:["great"]}, desc:"Короткий точный удар в сочленение. Не замечает брони и поднятой защиты."},
   windup:{name:"Тяжёлый замах", icon:"axe", kit:"great", need:{cls:["great"]}, desc:"Ход на подготовку, следующая атака сокрушительна. Пропущенный тяжёлый удар или рывок сбивает замах.", learn:{mark:"halfsword", n:5, txt:"Попасть полумечом по врагу в броне или в защите", price:120}},
-  slash:{name:"Подрез", icon:"dagger", kit:"dagger", base:true, need:{cls:["dagger"]}, desc:"Оставляет рану на три хода. Если враг пойдёт в рывок, рана раскроется."},
-  gap:{name:"В щель", icon:"dagger", kit:"dagger", need:{cls:["dagger"]}, desc:"Сильный укол сразу после промаха врага. В другое время обычный.", learn:{mark:"dodge", n:5, txt:"Увернуться от удара с кинжалом в руке", price:120}},
+  slash:{name:"Подрез", icon:"dagger", kit:"dagger", base:true, need:{cls:["dagger"]}, desc:"Оставляет рану на три хода. Если враг пойдёт в рывок, рана раскроется. Со свободной рукой такой рывок ещё и намного слабее."},
+  gap:{name:"В щель", icon:"dagger", kit:"dagger", need:{cls:["dagger"]}, desc:"Сильный укол сразу после промаха врага, а со свободной рукой и после рывка, который раскрыл рану. В другое время обычный.", learn:{mark:"dodge", n:5, txt:"Увернуться от удара с кинжалом в руке", price:120}},
   aim:{name:"Прицельный выстрел", icon:"sword", kit:"bow", base:true, need:{cls:["bow"]}, desc:"Сильный выстрел издали по видимой цели. Вблизи преимущества нет."},
   legshot:{name:"Стрела в ногу", icon:"sword", kit:"bow", need:{cls:["bow"]}, desc:"Слабый выстрел, но враг не сможет подойти в этот ход.", learn:{mark:"aim", n:5, txt:"Попасть прицельным выстрелом издали", price:120}},
   stepback:{name:"Отскок", icon:"run", base:true, desc:"Обычный и тяжёлый удар не достанут, и враг останется далеко. Рывок догонит."},

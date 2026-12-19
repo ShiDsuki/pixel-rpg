@@ -5,6 +5,7 @@
    s.enemy  + far: there is ground between the two; plan: "hit" | "heavy" | "rush" | "close" | "guard" | "rest" (open) | "aim", then "shot";
               bleed: {n, dmg, open}; frozen: turns lost
    s.fight  = {cd:{tech: turns left}, used:{}, next: multiplier of the next attack, ...}; gone with the enemy
+              missed / parried / opened = what the enemy's last answer has given; good for one move of the hero, whatever it is
    s.skills = {known, first:{kit: tech}, others:[2], pass:[3], calm:[2], marks:{}} */
 function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
   const T = B.tech, F = B.fight;
@@ -13,6 +14,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
   const freshSkills = () => ({known:Object.keys(SKILLS).filter(k => SKILLS[k].base), first:{}, others:["fire", "heal"], pass:["sturdy"], calm:["careful"], marks:{}});
 
   /* --- what is in the hands and what is prepared --- */
+  const free = s => !s.equip.shield;
   const cls = s => { const it = ITEMS[s.equip.weapon]; return it ? it.cls || "sword" : "fist"; };
   const kit = s => cls(s) === "sword" && s.equip.shield ? "shield" : cls(s);
   const knows = (s, id) => TECH[id] && TECH[id].spell ? s.spells.includes(id) : s.skills.known.includes(id);
@@ -111,13 +113,14 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     const e = s.enemy; if (!e) return null;
     switch (id) {
       case "deflect": return e.frozen ? ["Враг не ударит", false] : e.plan === "hit" ? ["Отведёт этот удар", true] : /heavy|rush|shot/.test(e.plan) ? ["Такой удар пробьёт отвод", false] : ["Враг не бьёт в этот ход", false];
-      case "feint": return !e.frozen && e.plan === "guard" ? ["Враг закрылся: самое время", true] : ["Враг не закрыт, удар будет слабым", false];
+      case "feint": return !e.frozen && e.plan === "guard" ? ["Финт обойдёт защиту", true] : s.fight.parried && T.feint.after ? ["Финт усилен на этот ход", true] : ["Враг не закрыт, удар слабее обычного", false];
       case "rim": return stops(e, id) ? [e.plan === "heavy" ? "Сорвёт замах" : e.far ? "Встретит врага у щита" : "Сорвёт рывок", true] : ["Срывать нечего", false];
       case "bulwark": return strikes(e) ? ["Примет этот удар", true] : ["Враг не бьёт в этот ход", false];
       case "halfsword": return e.plan === "guard" && !e.frozen ? ["Пройдёт сквозь защиту", true] : e.def >= 3 ? ["Враг в броне", true] : ["Брони почти нет", false];
       case "windup": return !e.frozen && /heavy|rush|shot/.test(e.plan) ? ["Враг собьёт замах", false] : ["Можно успеть", true];
-      case "slash": case "rend": return e.bleed ? ["Рана уже кровоточит", false] : null;
-      case "gap": return s.fight.missed ? ["Враг открылся после промаха", true] : ["Враг не промахивался", false];
+      case "slash": if (T.slash.soft < 1 && free(s) && e.plan === "rush" && !e.frozen && !openWound(s)) return [`Подрез ослабит рывок на ${Math.round((1 - T.slash.soft) * 100)}%`, true]; /* falls through */
+      case "rend": return e.bleed ? ["Рана уже кровоточит", false] : null;
+      case "gap": return s.fight.missed ? ["Враг открылся после промаха", true] : s.fight.opened ? ["«В щель» усилен на этот ход", true] : ["Враг не промахивался", false];
       case "aim": return hidden(s) ? ["Цель скрыта туманом", false] : gusty(s) ? ["Порыв ветра собьёт прицел", false] : e.far ? ["Враг далеко: самое время", true] : ["Враг вплотную, преимущества нет", false];
       case "legshot": return stops(e, id) ? [e.plan === "aim" ? "Собьёт прицел" : "Остановит врага", true] : ["Враг никуда не бежит", false];
       case "stepback": return strikes(e) ? e.plan === "rush" ? ["Рывок догонит", false] : ["Удар не достанет, враг останется далеко", true] : ["Враг не бьёт в этот ход", false];
@@ -126,12 +129,17 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     return null;
   }
 
+  /* a swordsman with a free hand meets an enemy who is walking up, once, at the very start of a fight */
+  const firstStep = s => F.firstStep > F.stepIn && cls(s) === "sword" && free(s) && s.fight.round === 0 && s.enemy.far && s.enemy.plan === "close" && !s.enemy.frozen;
+  const openWound = s => !!(s.enemy.bleed && s.enemy.bleed.open);
+  /* a feint right after a parry; an enemy who stands open gives the greater of the two bonuses, not both */
+  const follow = s => Math.max(T.feint.after, s.enemy.plan === "rest" && !s.enemy.frozen ? F.open : 0) / (s.enemy.plan === "rest" && !s.enemy.frozen ? F.open : 1);
   function mark(s, k){ s.fight.marks[k] = 1; }
   /* the hero's blow. k = strength, pierce = armour and raised guard do not matter, past = only the guard does not */
   function strike(s, d, {k = 1, pierce, past, tech} = {}){
     const e = s.enemy, f = s.fight, c = cls(s), bow = c === "bow", far = e.far, by = [];
     let m = k * (F.kit[c] || 1) * f.next * (f.windup ? T.windup.k : 1); const armour = pierce ? 0 : e.def * B.hit.armour;
-    if (bow && !far) m *= F.bowNear; if (!bow && far) { m *= F.stepIn; e.far = false; }
+    if (bow && !far) m *= F.bowNear; if (!bow && far) { m *= !tech && firstStep(s) ? F.firstStep : F.stepIn; e.far = false; }
     if (has(s, "scent") && e.bleed) { m *= B.pass.scent; by.push("scent"); } if (has(s, "eye") && bow && far) { m *= B.pass.eye; by.push("eye"); }
     const shut = e.plan === "guard" && !e.frozen && !pierce && !past; if (shut) m *= F.foeGuard; const bare = e.plan === "rest" && !e.frozen; if (bare) m *= F.open;
     const isCrit = d.chance(R.crit(s) + (c === "dagger" ? F.daggerCrit : 0));
@@ -161,14 +169,14 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
       const t = T[id]; f.cd[id] = (t.cd || 0) + 1;
       switch (id) {
         case "deflect": f.guard = "deflect"; ev.push({t:"deflectReady"}); break;
-        case "feint": { const good = e.plan === "guard" && !e.frozen; ev.push(strike(s, d, {k:good ? t.good : t.bad, past:true, tech:id})); break; }
+        case "feint": { const good = e.plan === "guard" && !e.frozen; ev.push(strike(s, d, {k:good ? t.good : f.parried && t.after ? follow(s) : t.bad, past:true, tech:id})); break; }
         case "rim": { const good = stops(e, id); if (good) mark(s, "rim"); e.far = false; ev.push(strike(s, d, {k:t.k, tech:id})); if (good) stop(s, ev); break; } /* the two have met */
         case "bulwark": f.guard = "bulwark"; s.defending = true; ev.push({t:"bulwark"}); break;
         case "halfsword": if (e.def >= 3 || e.plan === "guard") mark(s, "halfsword"); ev.push(strike(s, d, {k:t.k, pierce:true, tech:id})); break;
         case "windup": f.windup = true; ev.push({t:"windup"}); break;
         case "slash": ev.push(strike(s, d, {k:t.k, tech:id})); wound(s, 3, t.bleed, true); ev.push({t:"wound"}); break;
         case "rend": ev.push(strike(s, d, {k:t.k, tech:id})); wound(s, 4, t.bleed); ev.push({t:"wound"}); break;
-        case "gap": ev.push(strike(s, d, {k:f.missed ? t.good : t.bad, pierce:f.missed, tech:id})); break;
+        case "gap": { const good = f.missed || f.opened; ev.push(strike(s, d, {k:good ? t.good : t.bad, pierce:good, tech:id})); break; }
         case "aim": { const good = e.far && !hidden(s) && !gusty(s); if (good) mark(s, "aim"); ev.push(strike(s, d, {k:good ? t.k : 1, tech:id})); break; }
         case "legshot": { const good = stops(e, id); ev.push(strike(s, d, {k:t.k, tech:id})); if (good) stop(s, ev); break; }
         case "stepback": e.far = true; f.back = true; ev.push({t:"back"}); break;
@@ -181,7 +189,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
         }
       }
     } else return null;
-    f.missed = false; s.owes = true; return ev;
+    f.missed = f.parried = f.opened = false; s.owes = true; return ev;
   }
 
   /* the enemy carries out what it showed, wounds bleed, the round ends */
@@ -198,8 +206,8 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     else if (p === "close") { e.far = false; ev.push({t:hadFar ? "close" : "foeWait"}); if (e.bleed && e.bleed.open) open(s, ev); }
     else {
       e.far = false;
-      if (p === "rush" && e.bleed && e.bleed.open) open(s, ev);
-      if (e.hp > 0) blow(s, d, ev, p === "shot" ? "hit" : p, guard, f.back);
+      const torn = p === "rush" && openWound(s), own = torn && free(s); if (torn) open(s, ev);
+      if (e.hp > 0) { if (own && T.gap.opened) f.opened = true; blow(s, d, ev, p === "shot" ? "hit" : p, guard, f.back, own ? T.slash.soft : 1); }
       if (f.back && p !== "rush") e.far = true; /* the blow has met nothing, and the ground stays between the two */
     }
     e.stopped = false; f.back = false;
@@ -210,16 +218,16 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     return ev;
   }
   function open(s, ev){ const e = s.enemy, n = Math.round(e.bleed.dmg * T.slash.open); e.bleed = null; e.hp -= n; mark(s, "bleed"); ev.push({t:"open", dmg:n}); }
-  function blow(s, d, ev, p, guard, back){
+  function blow(s, d, ev, p, guard, back, soft = 1){
     const e = s.enemy, f = s.fight, verb = d.pick(ENEMIES[e.key].hits);
     if (back && p !== "rush") { mark(s, "stepback"); f.missed = true; ev.push({t:"miss", why:"back", verb}); return; }
     const own = cls(s) === "dagger" ? F.daggerDodge : 0, dodge = own + (has(s, "shadow") && !s.equip.shield ? B.pass.shadow : 0), r = d.roll();
     if (r < dodge + (R.weather(s).miss || 0)) { f.missed = true; if (r < dodge && cls(s) === "dagger") mark(s, "dodge"); ev.push({t:"miss", why:r < dodge ? "dodge" : "weather", by:r >= own && r < dodge ? "shadow" : null, verb}); return; }
     if (guard === "deflect" && p === "hit") {
-      mark(s, "deflect"); mark(s, "guard"); ev.push({t:"parry", verb}); ready(s, ev, "riposte");
+      mark(s, "deflect"); mark(s, "guard"); ev.push({t:"parry", verb}); ready(s, ev, "riposte"); f.parried = true;
       ev.push(strike(s, d, {k:T.deflect.k, tech:"counter"})); return;
     }
-    let dmg = e.atk * F.blow[p] * (B.foe.low + d.roll() * (B.foe.high - B.foe.low)) * R.soak(s, e.frontier), t = "hit";
+    let dmg = e.atk * F.blow[p] * (B.foe.low + d.roll() * (B.foe.high - B.foe.low)) * R.soak(s, e.frontier) * soft, t = "hit";
     if (guard === "guard" || guard === "bulwark") {
       const sh = ITEMS[s.equip.shield]; mark(s, "guard");
       if (sh && d.chance(B.guard.block + (sh.block || 0))) t = "block";
@@ -227,7 +235,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
       f.next = Math.max(f.next, guard === "bulwark" ? T.bulwark.next : p === "heavy" ? B.guard.afterHeavy : 1);
     }
     dmg = t === "block" ? 0 : Math.max(1, Math.round(dmg));
-    R.damageHero(s, dmg); ev.push({t, plan:p, verb, dmg, shield:!!s.equip.shield, through:guard === "deflect"}); if (t !== "hit") ready(s, ev, "riposte");
+    R.damageHero(s, dmg); ev.push({t, plan:p, verb, dmg, shield:!!s.equip.shield, through:guard === "deflect", soft:soft < 1}); if (t !== "hit") ready(s, ev, "riposte");
     if (f.windup && t === "hit" && p !== "hit") { f.windup = false; ev.push({t:"windupLost"}); }
     if (s.hp > 0 && s.hp < R.maxHp(s) * B.pass.gritBelow) {
       mark(s, "brink");
@@ -263,6 +271,6 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     Object.assign(s.skills, {first:{...set.first}, others:ok(set.others), pass:ok(set.pass), calm:ok(set.calm)});
     return gone;
   }
-  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, block, hint, move, reply, finish, snapshot, missing, wear};
+  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, block, hint, move, reply, finish, snapshot, missing, wear};
 }
 if (typeof module === "object") module.exports = {makeCombat};

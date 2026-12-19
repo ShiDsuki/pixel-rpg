@@ -6,7 +6,7 @@ const INTENT = {
 };
 function intentHTML(){
   const s = state, e = s.enemy, [ic, t] = e.frozen ? ["snow", "Пропустит ход"] : INTENT[e.plan], own = !e.frozen && (ENEMIES[e.key].tell || {})[e.plan];
-  const f = s.fight, extra = [f.windup && "замах готов", !f.windup && f.next > 1 && "ваш удар усилен", f.gust && "порыв ветра", X.hidden(s) && "в тумане"].filter(Boolean)[0];
+  const f = s.fight, extra = [f.windup && "замах готов", !f.windup && f.next > 1 && "ваш удар усилен", X.firstStep(s) && "атакуйте", f.gust && "порыв ветра", X.hidden(s) && "в тумане"].filter(Boolean)[0];
   return `<div class="intent ${e.frozen ? "" : e.plan}" role="status">${icon(ic)}<span>${own || t}</span><em>${extra ? extra + " · " : ""}${e.far ? "далеко" : "вплотную"}</em></div>`;
 }
 function compactHint(id, h){
@@ -17,7 +17,7 @@ function compactHint(id, h){
   if (id==="stepback" && good) return "Уйти от удара";
   if (id==="stepback" && state.enemy.plan==="rush")return "Рывок догонит";
   if (tip.length<18) return tip;
-  return ({deflect:good?"Отвод удара":"Не поможет",feint:good?"Пробьёт блок":"Слабый удар",rim:"Срыв удара",halfsword:"Сквозь защиту",gap:good?"Есть брешь":"Без бонуса",windup:"Собьют замах",slash:"Уже ранен",rend:"Уже ранен",bulwark:"Нет удара",stepback:"Нет удара"})[id] || "Готово";
+  return ({deflect:good?"Отвод удара":"Не поможет",feint:good?state.enemy.plan==="guard"&&!state.enemy.frozen?"Пробьёт блок":"После отвода":"Чуть слабее",rim:"Срыв удара",halfsword:"Сквозь защиту",gap:good?"Есть брешь":"Без бонуса",windup:"Собьют замах",slash:good?"Ослабит рывок":"Уже ранен",rend:"Уже ранен",bulwark:"Нет удара",stepback:"Нет удара"})[id] || "Готово";
 }
 function quickTech(id){
   if (!id) return '<button class="quick" disabled>Пусто</button>';
