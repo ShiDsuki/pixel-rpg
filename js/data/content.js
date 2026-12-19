@@ -27,6 +27,8 @@ const ITEMS = {
   hp_potion:{name:"Зелье здоровья", icon:"potion", tone:"blood", use:"heal", power:35, stack:true, kind:"Зелье", desc:"Густое, горькое, с привкусом железа."},
   mp_potion:{name:"Зелье маны", icon:"potion", tone:"mana", use:"mana", power:25, stack:true, kind:"Зелье", desc:"Холодное, как вода из горного ручья. Покалывает язык."},
   bandage:{name:"Бинт", icon:"heal", tone:"cloth", stack:true, kind:"Припас", desc:"Чистая полоса льна. Нужен для приёма «Перевязка»."},
+  raw_meat:{name:"Сырое мясо", icon:"claw", tone:"blood", stack:true, price:2, cook:"roast_meat", kind:"Добыча", desc:"Свежая дичь. Из куска выходит одна порция жареного мяса: пожарить можно у любого костра."},
+  roast_meat:{name:"Жареное мясо", icon:"fire", tone:"leather", stack:true, meal:true, kind:"Еда", desc:"Горячая порция с дымком. Если поесть перед сном на привале, силы вернутся быстрее."},
   ice_scroll:{name:"Свиток ледяных оков", icon:"scroll", tone:"bone", use:"learn", spell:"ice", stack:true, kind:"Свиток", desc:"Пергамент покрыт инеем. Прочтите, чтобы выучить заклинание."},
 };
 

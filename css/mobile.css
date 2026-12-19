@@ -295,3 +295,12 @@ summary:before{content:"＋"}details[open] summary:before{content:"−"}.reset{m
 .watch-row span,.watch-opt span{min-width:0;display:block;max-width:none}.watch-row b,.watch-opt b{display:block;font:650 var(--read)/1.3 var(--f-body)}.watch-row small,.watch-opt small{display:block;font:500 var(--sub)/1.35 var(--f-body);color:var(--ink-dim);white-space:normal}.watch-row small.bad{color:#ffab97}.watch-row i{font:400 24px/1 var(--f-body);color:var(--gold)}
 .watch-opt{grid-template-columns:22px minmax(0,1fr);margin:6px 0}.watch-opt[aria-checked=true],.watch-potions [aria-checked=true]{border-color:var(--gold);background:#3a2c19}.watch-opt[aria-checked=true] b,.watch-potions [aria-checked=true]{color:var(--gold)}
 .watch-potions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.watch-potions .btn{min-height:46px;font-size:18px}.watch-note{min-height:4.2em}
+/* a meal before sleep: a choice of two, nothing is spent until the sleep begins */
+.nap-meal{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}.nap-meal .btn{min-height:56px;padding:6px 8px;white-space:normal;text-align:center}.nap-meal span{max-width:none;min-width:0}.nap-meal b{display:block;font:650 var(--read)/1.25 var(--f-body)}.nap-meal small{display:block;font:500 var(--sub)/1.3 var(--f-body);color:var(--ink-dim);white-space:normal}
+.nap-meal [aria-checked=true]{border-color:var(--gold);background:#3a2c19}.nap-meal [aria-checked=true] b{color:var(--gold)}
+/* real time of a message: small, at the right edge of its first line */
+.log .msg{max-width:none;align-self:stretch}
+.log .msg .at{float:right;margin:2px 0 0 8px;font:500 12px/1.5 var(--f-body);font-style:normal;letter-spacing:0;text-transform:none;white-space:nowrap;color:#a89c8a;font-variant-numeric:tabular-nums}:root.largeType .log .msg .at{font-size:14px}
+.log .msg.title .at{float:none;flex:none;margin-left:auto}.log .msg.sys .at{float:none;order:3;margin:0}
+/* lengths of a hunt: the whole row is the button, how long it takes is on the right */
+.hunt-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;white-space:normal;min-height:54px;margin:8px 0 0;padding:8px 14px}.hunt-row span{max-width:none;min-width:0;white-space:normal}.hunt-row b{flex:none;color:var(--gold);white-space:nowrap}

@@ -110,7 +110,7 @@ async function netFeed(){
 function hearChat(list){
   const first = !NET.chatAt, fresh = list.filter(m => m.id > NET.chatAt); if (!fresh.length) return;
   NET.chatAt = fresh[fresh.length - 1].id;
-  const ms = fresh.map(m => ({t:"chat", h:m.h, who:m.who, me:m.me})); state.chat = [...state.chat, ...ms].slice(-60);
+  const ms = fresh.map(m => ({t:"chat", h:m.h, who:m.who, me:m.me, at:m.at})); state.chat = [...state.chat, ...ms].slice(-60);
   if (first) renderLog(); else ms.forEach(appendMsg);
 }
 if (ONLINE) {

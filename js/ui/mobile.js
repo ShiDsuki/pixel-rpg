@@ -89,7 +89,7 @@ function napBack(on){ napFrom = on; mobileNav(); }
 function liveTask(){
   const out = $("#liveTask");
   if (!out.hidden) out.textContent = napFrom ? "← К выбору сна" : napping() ? "Сон · ещё "+mins(napLeft())+" · К пути →" : state.sleeping ? "Сон до "+hhmm(state.restTo ?? 5)+" · К пути →" :
-    state.act ? (state.act.kind==="road"?"Дорога":state.act.kind==="work"?"Работа":"Исследование")+" · "+secs(P.left(state,clock()))+" · К пути →" : "";
+    state.act?.kind==="hunt" ? actLeft(P.left(state,clock()))+" · К пути →" : state.act ? (state.act.kind==="road"?"Дорога":state.act.kind==="work"?"Работа":"Исследование")+" · "+secs(P.left(state,clock()))+" · К пути →" : "";
 }
 function mobileTransitions(){
   const s=state, alert = s.mode==="combat" || s.mode==="dead" || s.ask || P.threat(s);
@@ -111,12 +111,12 @@ let guardUntil = 0;
 function lockTransition(){ guardUntil = performance.now()+300; }
 function confirmExit(act, title, text, button){
   const key = state.enemy?.uid, action = state.act?.start, place=state.place?.id;
-  const opened=performance.now();
+  const opened=performance.now(), left=P.kept(state);
   openSheet(sheetHead(act==="flee"?"run":"torch",loc().name,title)+'<p>'+text+'</p>',[
-    {label:"Остаться",fn:()=>{}},
+    {label:"Остаться",cls:act==="onward" && P.kept(state) ? "primary" : "",fn:()=>{}},
     {label:button,cls:"danger",fn:()=>{
       if (performance.now()-opened<300) return true;
-      if (!busy && key===state.enemy?.uid && action===state.act?.start && place===state.place?.id) press(act);
+      if (!busy && key===state.enemy?.uid && action===state.act?.start && place===state.place?.id && left===P.kept(state)) press(act);
     }}
   ]);
   $("#ov").dataset.confirmAct=act;
@@ -131,10 +131,12 @@ function commandGuard(e){
     confirmExit(a,"Попытаться сбежать?", "Шанс побега "+p+"%. Если не получится, враг сделает ход.","Сбежать");
   } else if (a==="stop"){
     e.stopImmediatePropagation();
-    confirmExit(a,"Остановиться?", "Текущее действие закончится без результата.","Прервать");
+    const h=state.act?.kind==="hunt" && state.act;
+    if (h) confirmExit(a,"Прервать охоту?", `Завершено: ${tries(h.done)}, добыто мяса: ${h.got}. Начатая попытка не засчитается и останется в запасе поляны.`,"Прервать и забрать");
+    else confirmExit(a,"Остановиться?", "Текущее действие закончится без результата.","Прервать");
   } else if (a==="onward" && P.canGo(state)){
     e.stopImmediatePropagation();
-    confirmExit(a,"Покинуть место?", "На рубеже "+(state.place.frontier+1)+" откроется новое место. Вернуться именно сюда уже не получится.","Дальше");
+    confirmExit(a,"Покинуть место?", "На рубеже "+(state.place.frontier+1)+" откроется новое место. Вернуться именно сюда уже не получится.</p>"+keptNote()+"<p>",P.kept(state) ? leaveLabel() : "Дальше");
   }
 }
 function mobileLayout(){
@@ -150,11 +152,12 @@ function mobileLayout(){
       btn("noop")?.classList.remove("wide"); btn("wake")?.classList.remove("wide");
       if(btn("noop"))btn("noop").querySelector("span").textContent = "Сон · "+hhmm(gameHour());
     } else if (s.mode==="camp"){
-      last("breakcamp","rest","prep","reflect");
+      last("breakcamp","rest","prep","reflect","cook");
     } else if (s.ask) {
       box.insertAdjacentHTML("afterbegin",'<div class="decision">'+esc(ASKS[s.ask.id]?.title||"Решите, как поступить")+'</div>');
     } else if (s.act){
-      if(btn("stop")){ btn("stop").classList.remove("wide"); box.querySelector(".trip").classList.add("half");
+      if(s.act.kind==="hunt") btn("stop")?.classList.remove("wide");
+      else if(btn("stop")){ btn("stop").classList.remove("wide"); box.querySelector(".trip").classList.add("half");
         const name=box.querySelector(".trip span");
         if (s.act.kind==="explore")name.textContent="Поиск"; }
     } else if (btn("lantern")) last("lantern","prep");

@@ -1,6 +1,6 @@
 "use strict";
 /* ================= log ================= */
-function say(t, h, extra){ const m = {t, h, ...(extra || {})}; (t === "chat" ? state.chat : state.log).push(m); appendMsg(m); }
+function say(t, h, extra){ const m = {t, h, at:Date.now(), ...(extra || {})}; (t === "chat" ? state.chat : state.log).push(m); appendMsg(m); }
 /* the log keeps to its last line when its height or the font changes, unless the player scrolled up */
 const STICK = {"#log":true, "#chatLog":true};
 function logStick(){
@@ -19,10 +19,15 @@ for (const id of ["#log", "#chatLog"]) {
 }
 const UI = {unread:{events:0, chat:0}};
 const refs = (html, chat) => skillRefs(html, X.SKILLS, chat);
+/* real time of a message by the clock of this device; of another day with its date. Messages from before the update have none */
+function msgTime(at){
+  if (!at) return ""; const d = new Date(at), two = n => String(n).padStart(2, "0"), t = two(d.getHours()) + ":" + two(d.getMinutes()), day = two(d.getDate()) + "." + two(d.getMonth() + 1);
+  return `<time class="at" datetime="${d.toISOString()}">${d.toDateString() === new Date().toDateString() ? t : day + " " + t}</time>`;
+}
 function msgHTML(m){
-  if (m.t === "title") return `<div class="msg title ${m.mood || ""}">${icon(m.icon || "swords")}<span>${refs(m.h)}</span></div>`;
-  if (m.t === "chat") return `<div class="msg chat${m.me ? " me" : ""}"><span class="who">${esc(m.who)}:</span> ${refs(esc(m.h), true)}</div>`;
-  return `<div class="msg ${m.t}">${refs(m.h)}</div>`;
+  if (m.t === "title") return `<div class="msg title ${m.mood || ""}">${icon(m.icon || "swords")}<span>${refs(m.h)}</span>${msgTime(m.at)}</div>`;
+  if (m.t === "chat") return `<div class="msg chat${m.me ? " me" : ""}">${msgTime(m.at)}<span class="who">${esc(m.who)}:</span> ${refs(esc(m.h), true)}</div>`;
+  return `<div class="msg ${m.t}">${msgTime(m.at)}${refs(m.h)}</div>`;
 }
 function appendMsg(m){
   const tab = m.t === "chat" ? "chat" : "events", log = $(tab === "chat" ? "#chatLog" : "#log");

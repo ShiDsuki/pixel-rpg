@@ -9,7 +9,7 @@
             caught = [enemy, way id, text]: it may fail and end in a fight (chances are in balance.js), say = told at the start, done = [title, text] told when the way is open
             threat = [title, text]: after the first exploration nothing else can be done here until the way is chosen
    stories  one of them is chosen for every new place and opens its first exploration; asks = chance meetings later on
-   dens     side dungeons that may lie here: {id: chance}; fire = {kind of HAVENS: chance} */
+   dens     side dungeons that may lie here: {id: chance}; fire = {kind of HAVENS: chance}; glade = the chance of a hunting glade */
 const PLACES = {
   camp:{key:"forest", name:"Главный лагерь", town:true, main:true, enemies:[],
     weather:{clear:3, overcast:3, rain:2, fog:1},
@@ -18,7 +18,7 @@ const PLACES = {
   road:{key:"fields", name:"Дорога", enemies:["wolf", "bandit", "deserter", "road_bolt", "loophole", "barge"], asks:["cart", "singer", "tollman", "caravan", "squire", "ferry"],
     weather:{clear:4, overcast:3, rain:2, fog:1}, enter:""},
   meadow:{key:"fields", name:"Луг", wild:true, seconds:20, rich:1, going:"Осматриваете луг", enemies:["wolf", "bandit", "deserter", "ditch_slime", "field_straw"], stories:["tracks", "shepherd", "mower"], asks:["cold_hearth"],
-    dens:{burrow:.25}, fire:{mill:.2},
+    dens:{burrow:.25}, fire:{mill:.2}, glade:.5,
     weather:{clear:4, overcast:2, rain:2, storm:1, fog:1},
     way:"За стеной высокой травы вы замечаете тропу. Она уходит вниз, туда, куда вы ещё не ходили. Идти можно хоть сейчас.",
     enter:["Лес расступается, и перед вами луг. Трава по пояс, ветер гонит по ней волны.", "Тропа теряется в траве. Вокруг луг, стрекочут кузнечики, вдали темнеет лес.", "Вы выходите на открытое место. Трава, небо и ни одного дымка."],
@@ -39,7 +39,7 @@ const PLACES = {
     lore:["В окне загорается свеча и тут же гаснет.", "На двери мелом записано, кто сколько должен мельнику. Мельника давно нет.", "У колодца сидит кошка и смотрит на вас так, будто вы здесь лишний.", "Вы помогаете старухе донести дрова. Она крестит вас вслед.",
       "За забором кто-то точит косу. Не спеша, размеренно.", "На качелях никого, но они ещё качаются.", "Из печной трубы пахнет хлебом. Живот отвечает раньше вас.", "Собака провожает вас до околицы и садится там, будто дальше нельзя."]},
   forest:{key:"forest", name:"Лес", wild:true, night:["wolf"], tight:"Деревья стоят тесно: враг уже в двух шагах.", seconds:30, rich:1.2, going:"Идёте по лесу", enemies:["wolf", "wolf", "boar", "bandit", "outpost_orc"], stories:["charcoal", "snare", "pilgrim"], asks:["logger"],
-    dens:{burrow:.35, mine:.35},
+    dens:{burrow:.35, mine:.35}, glade:.7,
     gate:{todo:"Миновать засаду у сосны", shut:"У поваленной сосны, за которой начинается дорога, кто-то засел.", open:"Засады больше нет", short:"впереди засада",
       threat:["Впереди засада", "За поваленной сосной шевелятся ветки: там сидят и ждут. Просто бродить рядом уже не выйдет. Можно напасть первым или попробовать обойти их оврагом."]},
     ways:[{id:"ambush", icon:"swords", label:"Напасть первым", small:"враг не готов", foe:"bandit", first:true, say:"Вы подбираетесь к сосне и бросаетесь вперёд раньше, чем вас замечают.", done:["Засада разбита", "За сосной пусто: примятый мох, остывший котелок и чужой плащ. Больше вас здесь никто не ждёт."]},
@@ -52,7 +52,7 @@ const PLACES = {
     lore:["Дятел стучит, замолкает, прислушивается и стучит снова.", "На стволе зарубка. Чуть дальше вторая. Третьей нет.", "Вы находите родник и на минуту забываете, куда шли.", "Муравейник выше вашего роста. Вы обходите его с уважением.",
       "Где-то впереди рубят дерево. Вы идёте на звук, но он всё время впереди.", "Паутина между соснами цела. Значит, утром здесь никто не проходил.", "Старая волчья яма. Колья сгнили, на дне вода.", "Лось выходит на тропу, смотрит на вас и уходит без спешки."]},
   hunters:{key:"forest", name:"Убежище охотников", wild:true, tight:"Вокруг густой подлесок: враг уже в двух шагах.", from:3, w:.8, seconds:30, rich:1.2, going:"Обходите стоянку и окрестности", enemies:["wolf", "boar", "boar", "bandit"], stories:["boar_hunt", "trapper"],
-    fire:{lodge:.6},
+    fire:{lodge:.6}, glade:.7,
     gate:{todo:"Узнать дорогу у охотников", shut:"Дорогу знают охотники, но чужим её не показывают.", open:"Охотники показали дорогу", short:"нужен проводник"},
     ways:[{id:"hunt", icon:"claw", label:"Выйти на кабана", small:"помощь охотникам", foe:"boar", need:"host", help:true, say:"Вам дают рогатину и показывают на ельник. «Мы погоним, ты встречай».", done:["Дорога ваша", "Кабана несут к навесу всей артелью. «Завтра за зайцем, а сегодня пир, — говорит старший. — Дорогу покажу сам». И показывает."]},
       {id:"guide", icon:"coins", label:"Нанять проводника", pay:14, say:"Охотник пересчитывает монеты и свистит собаке.", done:["Проводник найден", "Он ведёт вас через ельник, останавливается и кивает: дальше сами. Теперь вы найдёте это место и без него."]},
@@ -120,14 +120,19 @@ const DENS = {
 /* settlements that keep a fire lit from the first one: once the lantern knows it, the hero can always walk there.
    shop = prices; heal = price of a healer; smith = the forge works here; names = every one exists once */
 const HAVENS = {
-  mill:{haven:true, key:"fields", names:["Мельница на ручье", "Мельница у трёх ив", "Старая мельница"], about:"Ночлег и припасы в дорогу.", shop:{bandage:5, hp_potion:14, mp_potion:15}, weather:{clear:4, overcast:3, rain:2, fog:1},
+  mill:{haven:true, key:"fields", names:["Мельница на ручье", "Мельница у трёх ив", "Старая мельница"], about:"Ночлег и припасы в дорогу.", shop:{bandage:5, hp_potion:14, mp_potion:15, roast_meat:8}, weather:{clear:4, overcast:3, rain:2, fog:1},
     enter:"Жернова стучат ровно. Мельник отряхивает руки о фартук и ставит на стол лишнюю миску.", talk:["«Вода есть, зерно есть. Людей бы ещё», — говорит мельник.", "Мельник рассказывает, что раньше до монастыря было три дня пути. Теперь как повезёт.", "В печи трещит полено. Уголёк в вашем фонаре отзывается ему тёплым светом."]},
-  lodge:{haven:true, key:"forest", names:["Охотничий дом у трёх сосен", "Зимовье на распадке", "Стан у медвежьего камня"], about:"Ночлег, бинты и снаряжение для луков.", shop:{bandage:4, hp_potion:15, boots:36, hunting_bow:50}, weather:{clear:3, overcast:3, rain:2, fog:2},
+  lodge:{haven:true, key:"forest", names:["Охотничий дом у трёх сосен", "Зимовье на распадке", "Стан у медвежьего камня"], about:"Ночлег, бинты и снаряжение для луков.", shop:{bandage:4, hp_potion:15, roast_meat:6, boots:36, hunting_bow:50}, weather:{clear:3, overcast:3, rain:2, fog:2},
     enter:"Собаки узнают вас и не лают. Под навесом двигают лавку к огню.", talk:["Охотник чертит на песке: кабан сначала роет землю и только потом бежит. Успеешь закрыться — полдела сделано.", "«Стрелка не слушай, а смотри, — говорит старший. — Поднял самострел, значит, беги к нему, а не от него».", "Вам рассказывают про топь: вешки ставили наши, но кто их потом переставил, неизвестно."]},
-  forge:{haven:true, key:"town", names:["Деревня у старой кузни", "Выселки за рекой", "Деревня над оврагом"], about:"Ночлег, припасы и мастер, который улучшает снаряжение.", smith:true, shop:{hp_potion:15, bandage:6, iron_helm:42, wood_shield:24}, weather:{clear:3, overcast:3, rain:2, fog:2},
+  forge:{haven:true, key:"town", names:["Деревня у старой кузни", "Выселки за рекой", "Деревня над оврагом"], about:"Ночлег, припасы и мастер, который улучшает снаряжение.", smith:true, shop:{hp_potion:15, bandage:6, roast_meat:8, iron_helm:42, wood_shield:24}, weather:{clear:3, overcast:3, rain:2, fog:2},
     enter:"Вас узнают издали и открывают ворота. В кузне поёт железо.", talk:["Кузнец щурится на ваше оружие: «Держать надо ближе к гарде. Принёс бы раньше, меньше бы правил».", "Староста жалуется, что на тракте опять берут пошлину. «Печать у них не моя. У меня колос, а у них монета».", "Дети бегают с деревянными мечами. Один из них, говорят, вы."]},
-  abbey:{haven:true, key:"monastery", tune:"fields", stub:"world/monastery", names:["Монастырь у брода", "Обитель на холме", "Монастырь за яблоневым садом"], about:"Ночлег и лазарет: раны лечат за небольшую плату.", heal:8, shop:{mp_potion:12, hp_potion:14, bandage:5}, weather:{overcast:3, fog:2, clear:3, rain:2},
+  abbey:{haven:true, key:"monastery", tune:"fields", stub:"world/monastery", names:["Монастырь у брода", "Обитель на холме", "Монастырь за яблоневым садом"], about:"Ночлег и лазарет: раны лечат за небольшую плату.", heal:8, shop:{mp_potion:12, hp_potion:14, bandage:5, roast_meat:8}, weather:{overcast:3, fog:2, clear:3, rain:2},
     enter:"Звонарь машет вам с колокольни. У ворот пахнет яблоками и воском.", talk:["Лекарь советует не бить того, кто поднял щит. «Подождите. Руки у всех устают».", "Монах показывает книгу: список тех, кто поднёс к здешнему очагу свой уголёк. В конце оставлена строка.", "«Голоса звонницы бояться не надо, — говорит звонарь. — Надо перебить, пока она набирает воздух»."]},
+};
+/* grounds found while exploring: the stock belongs to this very place, the numbers are in balance.js (hunt) */
+const GROUNDS = {
+  glade:{name:"Охотничья поляна", found:"За кустами открывается тихая поляна. Трава примята, на глине свежие следы: сюда ходит дичь.",
+    start:"Вы устраиваетесь с подветренной стороны, ставите силки и ждёте.", go:"Охота", empty:"Следы старые, силки пусты. Дичь отсюда ушла."},
 };
 /* small keepsakes: nothing to wear or sell, but somebody on the road will know them */
 const SIGNS = {
@@ -135,4 +140,4 @@ const SIGNS = {
   sickle:{name:"Потерянный серп", desc:"Ржавый, с меткой на рукояти. Косарь на лугу будет рад."},
   seal:{name:"Печать старосты", desc:"Вы знаете, как выглядит настоящая печать: колос, а не монета."},
 };
-if (typeof module === "object") module.exports = {PLACES, DENS, HAVENS, SIGNS};
+if (typeof module === "object") module.exports = {PLACES, DENS, HAVENS, SIGNS, GROUNDS};

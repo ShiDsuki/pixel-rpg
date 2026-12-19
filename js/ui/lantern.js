@@ -43,12 +43,12 @@ function showLantern(tab){
 function askRoad(to){
   const p = state.place; if (!p) return closeSheet(), setOut(to);
   openSheet(sheetHead("torch", "Фонарь", to.camp ? "Вернуться к главному огню" : to.fire ? "Отправиться к знакомому огню" : `Отойти на рубеж ${to.n}`) + leaveNote(p) + `<p class="note">Рекорд останется при вас: рубеж ${state.record}.${to.camp || to.fire ? ` Дорога займёт ${BALANCE.path.road.home} секунд, бой её приостановит.` : ""}</p>`,
-    [{label:"В дорогу", icon:"torch", cls:"primary", fn:() => setOut(to)}]);
+    P.kept(state) ? [{label:"Остаться", cls:"primary", fn:() => {}}, {label:leaveLabel(), cls:"danger", fn:() => setOut(to)}] : [{label:"В дорогу", icon:"torch", cls:"primary", fn:() => setOut(to)}]);
 }
 function setOut(to){
   const s = state, why = P.roadBlock(s, to);
   if (why) { say("warn", ROAD_WHY[why] || busyWhy() || "Сейчас не получится."); return commit(); }
-  send(to.fire ? {k:"go", fire:to.fire} : {k:"go", n:to.camp ? "camp" : to.n});
+  send({k:"go", ...(to.fire ? {fire:to.fire} : {n:to.camp ? "camp" : to.n}), ...leftBehind()});
 }
 
 /* --- the chest --- */
@@ -71,9 +71,9 @@ function showChest(){
 function showTest(){
   const s = state, t = s.test || {}, put = (act, b, p) => `<div class="quest"><b>${b}</b><button class="btn" data-t="${act}"><span>Включить</span></button><p>${p}</p></div>`;
   openSheet(sheetHead("gear", `Время ×${t.speed || 1}${t.find ? " · путь найдётся" : ""}`, "Проверка") + put("slow", "Обычное время", "Как у игроков.") + put("fast", "Время ×10", "Действия и дороги, начатые после этого, идут в десять раз быстрее.")
-    + put("find", "Найти путь", "Ближайшее исследование найдёт путь наверняка. Один раз.") + put("raid", "Гость у костра", "Во время следующего сна на привале нападут на втором часу.") + put("nine", "Начать у рубежа 9", "Рекорд станет 9, герой окажется на новом месте девятого рубежа.") + Object.keys(PLACES).filter(k => PLACES[k].wild).map(k => put(k, PLACES[k].name, "Сразу оказаться в таком месте.")).join(""), [], ev => {
+    + put("find", "Найти путь", "Ближайшее исследование найдёт путь наверняка. Один раз.") + put("raid", "Гость у костра", "Во время следующего сна на привале нападут на втором часу.") + (s.place ? put("glade", "Охотничья поляна", "Здесь появится нетронутая поляна на 12 попыток.") : "") + put("nine", "Начать у рубежа 9", "Рекорд станет 9, герой окажется на новом месте девятого рубежа.") + Object.keys(PLACES).filter(k => PLACES[k].wild).map(k => put(k, PLACES[k].name, "Сразу оказаться в таком месте.")).join(""), [], ev => {
     const b = ev.target.closest("[data-t]"); if (!b) return false;
-    const what = b.dataset.t; const move = !/slow|fast|find|raid/.test(what); if (move) closeSheet();
+    const what = b.dataset.t; const move = !/slow|fast|find|raid|glade/.test(what); if (move) closeSheet();
     send({k:"test", what}, move ? null : again(showTest)); return true;
   });
 }
