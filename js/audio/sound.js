@@ -14,9 +14,9 @@ const MIX = [
   ["music", "Музыка", "мелодии локаций"],
   ["sfx", "Эффекты", "удары, шаги, кнопки, страницы"],
 ];
-const mix = k => { const v = state.mix && state.mix[k]; return v == null ? 1 : v; };
-const sndOn = () => state.sound !== false;
-const sndVol = () => (state.vol ?? .6) * .45; /* master trim: synth layers sum loud */
+const mix = k => { const m = pref("mix"), v = m && m[k]; return v == null ? 1 : v; };
+const sndOn = () => pref("sound") !== false;
+const sndVol = () => (pref("vol") ?? .6) * .45; /* master trim: synth layers sum loud */
 function sndInit(){
   if (SND.ctx || !sndOn()) return;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;

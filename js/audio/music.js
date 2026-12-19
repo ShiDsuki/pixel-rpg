@@ -48,7 +48,7 @@ const TUNES = {
 /* which tune fits the moment: none in a fight, in death or asleep */
 function musicKey(){
   const s = state, L = loc();
-  if (s.music === false || s.mode === "combat" || s.mode === "dead" || s.sleeping) return null;
+  if (pref("music") === false || s.mode === "combat" || s.mode === "dead" || s.sleeping) return null;
   if (s.inn && L.town) return winter() ? "innNY" : "inn";
   if (L.town && winter()) return "townNY";
   if (L.main) return "town";

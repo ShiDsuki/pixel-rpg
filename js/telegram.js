@@ -46,8 +46,8 @@ function backButton(){
 function fullPick(v){
   try { if (v !== undefined) localStorage.setItem("rpg-full", v ? "1" : "0"); const s = localStorage.getItem("rpg-full"); return s === null ? null : s === "1"; } catch (e) { return null; }
 }
-function haptic(kind){
-  if (!state.haptics) return;
+function haptic(kind, sample){
+  if (!state.haptics && !sample) return;
   try {
     const h = tg && tg.HapticFeedback;
     if (h) {

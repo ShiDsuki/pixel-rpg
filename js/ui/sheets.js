@@ -6,12 +6,25 @@ function requestSheetClose(){
   if (active?.onDismiss) return active.onDismiss();
   closeSheet();
 }
+/* The trial of settings. It ends with the window, whoever closes it: the player, a fight or another device. */
+function tryOn(draft){ const was = TRY; TRY = draft; showPrefs(was || draft.base, draft); }
+function tryEnd(){ if (!TRY) return; const was = TRY; TRY = null; showPrefs(was, was.base); }
+/* makes the screen and the sound agree with the settings; touches only what has changed */
+function showPrefs(was, now){
+  const other = k => JSON.stringify(was[k]) !== JSON.stringify(now[k]);
+  if (other("sound") || other("vol")) sndApply();
+  if (other("mix") || other("sound")) sndAmbient(true);
+  if (other("large")) { document.documentElement.classList.toggle("largeType", now.large); fitScene(); }
+  if (other("heroStyle")) { for (const id of ["#hero", "#heroBack", "#heroCamp"]) { const h = $(id); if (h) h._key = null; } renderArena(); }
+}
 function closeSheet(){
+  tryEnd();
   $("#overlayRoot").replaceChildren();
   $("#app").inert = false;
   mobileNav();
 }
-function openSheet(html, buttons, onClick){
+function openSheet(html, buttons, onClick, keepTrial){
+  if (!keepTrial) tryEnd();
   const root = $("#overlayRoot");
   const footer = buttons.length ? `<div class="row">${buttons.map((b, i) => `<button class="btn${b.cls ? " " + b.cls : ""}" data-i="${i}"${b.dis ? " disabled" : ""}>${b.icon ? icon(b.icon) : ""}<span>${b.label}</span></button>`).join("")}</div>` : "";
   root.innerHTML = `<div class="overlay" id="ov"><div class="frame sheet" role="dialog" aria-modal="true">${html}${footer}</div></div>`;
@@ -150,7 +163,7 @@ function showSettings(){
     <footer class="settings-foot"><span id="settingsStatus" role="status"></span><button class="btn primary" type="button" id="applySettings" disabled>Применить</button></footer>`, []);
   bindSettings($("#ov"));
 }
-/* Inputs are the draft. No call to save(), audio, season or Telegram until Apply. */
+/* Inputs are the draft: it is only tried on (tryOn). Nothing is saved or sent before Apply; the season and the full screen also wait for it. */
 function bindSettings(overlay){
   const find = sel => overlay.querySelector(sel);
   const panel = find(".sheet"), apply = find("#applySettings"), status = find("#settingsStatus");
@@ -171,6 +184,7 @@ function bindSettings(overlay){
     find("#volValue").textContent=find("#volRange").value+"%";
     for(const el of panel.querySelectorAll("[data-mix]")) el.nextElementSibling.textContent=el.value;
     apply.disabled=pending || !dirty();
+    if(overlay.isConnected && (TRY || dirty()))tryOn({...read(),base});
     status.textContent=message;
   }
   function lock(value){
@@ -199,7 +213,6 @@ function bindSettings(overlay){
         if(JSON.stringify(draft[k])!==JSON.stringify(base[k]))state[k]=draft[k];
       }
       if(draft.large!==base.large){
-        document.documentElement.classList.toggle("largeType",draft.large);
         try{localStorage.setItem("ux.big",draft.large?"1":"0");}catch{}
       }
       let fullscreenFailed=false;
@@ -212,11 +225,9 @@ function bindSettings(overlay){
           full.checked=draft.fullscreen=base.fullscreen;
         }
       }
-      if (draft.heroStyle!==base.heroStyle){
-        for(const id of ["#hero","#heroBack","#heroCamp"]){const h=$(id);if(h)h._key=null;}
-      }
+      if(!open)showPrefs(base,draft); /* the trial has ended with the window */
       base=draft;
-      save();sndApply();sndAmbient(true);renderArena();fitScene();
+      save();
       if(fullscreenFailed){refresh("Полный экран недоступен. Остальные настройки сохранены.");return;}
       refresh("Изменения применены");
       if(after && open)after();
@@ -236,8 +247,8 @@ function bindSettings(overlay){
     openSheet(sheetHead("gear","Настройки","Сохранить изменения?")+
       '<p>Если выйти без сохранения, останутся прежние настройки.</p>',[
         {label:"Сохранить",cls:"primary",fn:()=>{restore();commitDraft(after);return true;}},
-        {label:"Не сохранять",fn:()=>{after();return true;}}
-      ]);
+        {label:"Не сохранять",fn:()=>{tryEnd();after();return true;}}
+      ],null,true);
     const prompt=$("#ov");prompt.onDismiss=restore;
     prompt.querySelector(".ux-close").setAttribute("aria-label","Вернуться к настройкам");
   }
@@ -250,5 +261,9 @@ function bindSettings(overlay){
   find("#restartGame").onclick=()=>askBeforeLeaving(confirmRestart);
   const test=find("#settingsTest");if (test)test.onclick=()=>askBeforeLeaving(showTest);
   for(const type of ["input","change"])panel.addEventListener(type,()=>refresh());
+  panel.addEventListener("change",e=>{ /* a sample of what is not heard or felt by itself */
+    if(e.target.id==="volRange" || e.target.id==="mix-sfx")snd("click");
+    if(e.target.id==="hapticsToggle" && e.target.checked)haptic("hit",true);
+  });
   refresh();
 }

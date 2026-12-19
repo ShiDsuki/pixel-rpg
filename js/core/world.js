@@ -153,6 +153,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     s.enemy.uid = now; snd("combat");
     if (o.hurt) s.enemy.hp = Math.max(1, s.enemy.hp - Math.round(s.enemy.max * o.hurt)); if (o.errand) s.enemy.errand = o.errand;
     say("title", b.boss ? "Последний бой" : b.elite ? "Сильный враг!" : "Бой начался!", {icon:"swords", mood:"bad"}); if (!o.first) say("lore", b.intro);
+    if (o.near) say("lore", o.near);
     if (o.surprise) say("warn", "Вас застали врасплох! Враг бьёт первым.");
     if (o.first) say("lore", "Враг не ждал нападения и открыт. Первый удар ваш, и он будет сильнее.");
     if (!s.toldFight) { s.toldFight = true; say("lore", "Над кнопками видно, что готовит враг. От тяжёлого удара лучше закрыться или отскочить, рывок и замах можно сорвать."); }
@@ -290,12 +291,17 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     if (!wxTable(s)[s.weather] || d.chance(.5)) rollWeather();
     if (r.first) haptic("good");
   }
+  /* among trees and underground some enemies turn up two steps away; the first move is still the hero's. Not archers and not the last fight of a dungeon */
+  function tight(r){
+    const why = r.delved ? "Проход узкий: враг уже в двух шагах." : PLACES[s.place.kind].tight;
+    return why && r.errand !== "end" && !ENEMIES[r.key].ranged && d.chance(B.fight.closeStart) ? why : null;
+  }
   function tellExplored(r){
     const L = loc(); if (r.explored) s.sinceCamp++; s.mp = Math.min(R.maxMp(s), s.mp + 2); s.stats.steps++; s.wxAge = (s.wxAge || 0) + 1;
     if (++s.clock >= 6) advanceTime(); else if (s.wxAge >= 6 && d.chance(.15)) rollWeather();
     if (r.explored) questProgress("explore");
     if (r.delved) { const q = s.place.den; say("sys", `${L.name} · ${roomName(L, q, r.type)}`); }
-    if (r.type === "foe") return startCombat(r.key, 0, {errand:r.errand});
+    if (r.type === "foe") return startCombat(r.key, 0, {errand:r.errand, near:tight(r)});
     if (r.type === "hoard") { tellDone(r.done); return tellHoard(r.hoard); }
     if (r.type === "ask") return tellAsk();
     if (r.type === "item") { say("loot", `${d.pick(L.finds)} вы находите ${IREF(r.id)}.`); if (!R.addItem(s, r.id)) say("warn", "Но сумка полна. Придётся что-то выбросить."); else snd("loot"); return haptic("good"); }

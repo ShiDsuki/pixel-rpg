@@ -107,7 +107,7 @@ function spriteImg(host, k, opts = {}){
   const img = heroImg(k); if (!img.complete || !img.naturalWidth) return;
   const {px} = artSize(), r = host.getBoundingClientRect();
   if (!px || !r.width) return;
-  const smooth = state.heroStyle === "smooth", sc = smooth ? Math.min(3, devicePixelRatio || 1) : 1 / px;
+  const smooth = pref("heroStyle") === "smooth", sc = smooth ? Math.min(3, devicePixelRatio || 1) : 1 / px;
   const w = Math.max(6, Math.round(r.width * sc)), h = Math.max(6, Math.round(r.height * sc)), key = [k, w, h, smooth, opts.weapon || "", opts.frame ? 1 : 0].join("|");
   if (host._key === key) return;
   host._key = key;

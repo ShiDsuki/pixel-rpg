@@ -8,6 +8,9 @@ const BOOT = upgradeSave(readSave(SAVE_KEY) || readSave(OLD_SAVE_KEY), freshStat
 let state = BOOT ? JSON.parse(JSON.stringify(BOOT)) : freshState();
 if (!state.chat) { state.chat = state.log.filter(m => m.t === "chat"); state.log = state.log.filter(m => m.t !== "chat"); }
 function readSave(key){ try { const s = JSON.parse(localStorage.getItem(key)); return s && s.equip ? s : null; } catch { return null; } }
+/* settings being tried on (ui/sheets.js): they are seen and heard at once, but never stand in the hero until applied */
+let TRY = null;
+const pref = k => TRY && k in TRY ? TRY[k] : state[k];
 /* while a fight is being shown, the hero on the screen lags behind: what is saved is always the true one */
 const heroNow = () => typeof LINK === "object" && LINK.next || state;
 function save(){
