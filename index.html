@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Пепельные Тропы</title>
+<title>No Name</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: one-screen phone app — status bar / collapsible character sheet / event log over a location backdrop / context actions / chat. Deliberately dark-only. */
@@ -823,10 +823,10 @@ const SPELLS = {
 const ENEMIES = {
   bandit:{name:"Грязный разбойник", icon:"hood", hp:28, atk:7, def:1, xp:12, gold:[6,14], intro:"Грязный разбойник бросается на вас с кинжалом!", hits:["полосует кинжалом","бьёт исподтишка","пинает вас под колено"]},
   wolf:{name:"Голодный волк", icon:"claw", hp:22, atk:8, def:0, xp:10, gold:[0,0], intro:"Из тумана выходит голодный волк. Шерсть дыбом, клыки обнажены.", hits:["вгрызается в руку","рвёт когтями","сбивает вас с ног"]},
-  witch:{name:"Болотная ведьма", f:1, icon:"hood", hp:30, atk:9, def:1, xp:15, gold:[8,18], intro:"Болотная ведьма шипит проклятие и поднимает костлявую руку.", hits:["насылает гниль","швыряет горсть жгучего пепла","шепчет проклятие"]},
+  witch:{name:"Болотная ведьма", f:1, icon:"hood", hp:30, atk:9, def:1, xp:15, gold:[8,18], intro:"Болотная ведьма шипит проклятие и поднимает костлявую руку.", hits:["насылает гниль","швыряет горсть жгучего порошка","шепчет проклятие"]},
   skeleton:{name:"Скелет-страж", icon:"skull", hp:40, atk:11, def:4, xp:20, gold:[5,15], intro:"Кости гремят — из ниши поднимается скелет-страж с ржавой алебардой.", hits:["рубит алебардой","бьёт древком","колет остриём"]},
   ghoul:{name:"Трупоед", icon:"claw", hp:46, atk:12, def:2, xp:22, gold:[2,10], intro:"Из-под надгробия выползает трупоед. Пахнет так, что слезятся глаза.", hits:["рвёт когтями","впивается зубами","наваливается всей тушей"]},
-  cultist:{name:"Культист Пепла", icon:"hood", hp:38, atk:14, def:2, xp:24, gold:[12,25], intro:"Культист Пепла обрывает молитву и выхватывает ритуальный нож.", hits:["режет ритуальным ножом","обжигает пеплом","бьёт посохом"]},
+  cultist:{name:"Культист Бездны", icon:"hood", hp:38, atk:14, def:2, xp:24, gold:[12,25], intro:"Культист Бездны обрывает молитву и выхватывает ритуальный нож.", hits:["режет ритуальным ножом","обжигает чёрным огнём","бьёт посохом"]},
   knight:{name:"Чёрный рыцарь", icon:"helm", hp:62, atk:16, def:7, xp:38, gold:[20,40], intro:"Чёрный рыцарь молча опускает забрало и идёт на вас.", hits:["обрушивает двуручный меч","бьёт латной перчаткой","толкает щитом"]},
   wraith:{name:"Призрачная дева", f:1, icon:"skull", hp:50, atk:17, def:3, xp:36, gold:[10,30], intro:"Воздух леденеет. Призрачная дева тянет к вам прозрачные руки.", hits:["касается ледяной рукой","кричит так, что звенит в ушах","вытягивает из вас тепло"]},
   snow_wolf:{name:"Снежный волк", art:"wolf", rim:"#a8d8f5", icon:"claw", hp:50, atk:14, def:3, xp:28, gold:[0,4], intro:"Из метели выныривает белый волк. Его почти не видно — только глаза.", hits:["рвёт клыками","сбивает в снег","вцепляется в ногу"]},
@@ -906,7 +906,7 @@ const WEATHER = {
 const wx = () => WEATHER[state.weather] || WEATHER.clear;
 const wxMul = k => wx()[k] || 1;
 
-const BOTS = ["Морвен","Ксарт","Ильда_Пепел","Гримбольд","Вереск"];
+const BOTS = ["Морвен","Ксарт","Ильда_Рысь","Гримбольд","Вереск"];
 const BOT_AMBIENT = ["В Сером Броде таверна опять подняла цены","Кто-нибудь брал задание на пауков в пещере?","Видел рассвет над полями. Ради такого и стоит идти","Кто-нибудь видел Владыку? Говорят, он не выходит из тронного зала","Продам кольцо крови, недорого","В склепе культисты злые, берите зелья","Ищу группу на Чёрный замок","Ледяные оковы против рыцаря — лучшее, что есть","ау, тут живые есть?","Волки в лесу опять ходят стаями","Кто-нибудь знает, что значит знак глаза на камнях?"];
 const BOT_GREET = ["Привет, странник","И тебе не хворать","О, новенький. Держись поближе к кострам"];
 const BOT_ASK = ["Спроси у ведьмы в лесу, хе-хе","Не знаю, сам ищу","Исследуй глубже, там всё и найдёшь","Зелья пей заранее, а не когда уже поздно"];
@@ -924,8 +924,8 @@ function freshState(){
     bossDone:false, view:"scene", logTab:"events", chat:[], weather:"overcast", haptics:true, sound:true, vol:.6, log:[]
   };
 }
-let state = load() || freshState();
-const LOCAL_AT = state.savedAt || 0; /* when this device last saved for real (0 = a fresh start here) */
+const BOOT = load(); /* what this device had saved when the game opened (null = nothing here yet) */
+let state = BOOT ? JSON.parse(JSON.stringify(BOOT)) : freshState();
 if (!state.chat) { state.chat = state.log.filter(m => m.t === "chat"); state.log = state.log.filter(m => m.t !== "chat"); }
 function load(){ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.equip ? s : null; } catch { return null; } }
 function save(){
@@ -936,23 +936,69 @@ function save(){
 }
 /* inside Telegram the save is also kept in Telegram's cloud (CloudStorage): it belongs to the account,
    so progress survives a cleared app cache and follows the player to the phone, the tablet and the desktop.
-   Values are capped at 4096 characters, so the JSON goes up in chunks; "svmeta" = "chunks|savedAt" is written last. */
-const CLOUD = {ready:false, timer:0, adopting:false, ok:false, kicked:false, poll:0};
+   Values are capped at 4096 characters, so the JSON goes up in chunks, into two slots in turn. "svhead" names the
+   complete copies, newest first ("slot|chunks|savedAt|hash;..."), and is written only after every chunk has landed:
+   an interrupted write never touches the last good copy. "svmeta" + "sv0.." is the older layout: read, never written. */
+const CK = {head:"svhead", slots:["sa", "sb"], owner:"svowner", oldMeta:"svmeta", oldSlot:"sv"};
+const CLOUD = {ready:false, timer:0, adopting:false, ok:false, kicked:false, poll:0, busy:false, again:false, slot:"", entry:"", tries:0, retry:0};
+const CLOUD_CHUNK = 1800, CLOUD_WAIT = 9000;
+function cloudStore(){ const cs = tg && tg.CloudStorage; return cs && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? cs : null; }
+const textHash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+/* a cloud callback that fires exactly once, with an error if Telegram never answers */
+function cloudOnce(cb){
+  let done = false;
+  const t = setTimeout(() => { if (!done) { done = true; cb("timeout"); } }, CLOUD_WAIT);
+  return (err, v) => { if (done) return; done = true; clearTimeout(t); cb(err, v); };
+}
+/* which of two saves to keep: the newer one, unless it is clearly another, younger hero (level and experience never
+   go down, so a newer save with less of them is a stray new game) and the player did not ask to start over */
+const saveRank = s => (s.level || 1) * 1e7 + (s.xp || 0);
+function betterSave(a, b){
+  if (!a || !b) return a || b;
+  const [nw, old] = (b.savedAt || 0) > (a.savedAt || 0) ? [b, a] : [a, b];
+  return saveRank(nw) >= saveRank(old) || (nw.resetAt || 0) > (old.savedAt || 0) ? nw : old;
+}
+/* cb(err) if the cloud could not be read; cb(null, save or null) if it answered */
+function cloudRead(cb){
+  const cs = cloudStore(); if (!cs) return cb("no cloud");
+  cs.getItems([CK.head, CK.oldMeta], cloudOnce((err, v) => {
+    if (err || !v) return cb(err || "empty answer");
+    const list = String(v[CK.head] || "").split(";").filter(Boolean).map(e => { const [slot, n, at, hash] = e.split("|"); return {slot, n:+n, hash, entry:e}; });
+    const om = String(v[CK.oldMeta] || "").split("|"); if (+om[0]) list.push({slot:CK.oldSlot, n:+om[0], hash:null, entry:""});
+    const keys = list.flatMap(c => Array.from({length:c.n}, (_, i) => c.slot + i));
+    if (!keys.length) return cb(null, null);
+    cs.getItems(keys, cloudOnce((e2, vals) => {
+      if (e2 || !vals) return cb(e2 || "empty answer");
+      let best = null, from = null;
+      for (const c of list) {
+        const js = Array.from({length:c.n}, (_, i) => vals[c.slot + i] || "").join("");
+        if (c.hash != null && textHash(js) !== c.hash) continue;
+        let s = null; try { s = JSON.parse(js); } catch (e) {}
+        if (!s || !s.equip) continue;
+        if (betterSave(best, s) === s) { best = s; from = c; }
+      }
+      CLOUD.slot = from ? from.slot : ""; CLOUD.entry = from ? from.entry : "";
+      cb(null, best);
+    }));
+  }));
+}
 /* one device at a time: the device that opened the game last owns the save ("svowner" = "session|time");
    the others notice it (on every save and every few seconds), stop saving and offer to continue there */
 const SESS_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
 function cloudClaim(){
   const cs = cloudStore(); if (!cs) return;
-  cs.setItem("svowner", SESS_ID + "|" + Date.now());
+  cs.setItem(CK.owner, SESS_ID + "|" + Date.now());
   clearInterval(CLOUD.poll); CLOUD.poll = setInterval(() => { if (!document.hidden) cloudOwner(); }, 8000);
 }
-function cloudOwner(then){
+function cloudOwner(then, fail){
   const cs = cloudStore(); if (!cs || CLOUD.kicked) return;
-  cs.getItem("svowner", (err, v) => {
+  cs.getItem(CK.owner, cloudOnce((err, v) => {
+    if (CLOUD.kicked) return;
+    if (err) return fail && fail();
     const id = String(v || "").split("|")[0];
-    if (!err && id && id !== SESS_ID) return cloudKicked();
+    if (id && id !== SESS_ID) return cloudKicked();
     then && then();
-  });
+  }));
 }
 function cloudKicked(){
   if (CLOUD.kicked) return;
@@ -967,54 +1013,80 @@ function cloudKicked(){
   document.body.appendChild(ov); decorate(ov);
   ov.querySelector("#kickHere").addEventListener("click", cloudTakeBack);
 }
+/* put a cloud save on this device; what was here before stays next to it, just in case */
+function keepLocal(s){
+  try {
+    const was = localStorage.getItem(SAVE_KEY), js = JSON.stringify(s);
+    if (was && was !== js) localStorage.setItem(SAVE_KEY + ".before", was);
+    localStorage.setItem(SAVE_KEY, js);
+    return localStorage.getItem(SAVE_KEY) === js;
+  } catch (e) { return false; }
+}
 /* take the game back: fetch the newest cloud save into this device, then start over from it */
 function cloudTakeBack(){
-  const cs = cloudStore(); if (!cs) return location.reload();
-  CLOUD.adopting = true;
-  cs.getItem("svmeta", (err, meta) => {
-    const n = +String(meta || "").split("|")[0];
-    if (err || !n) return location.reload();
-    cs.getItems(Array.from({length:n}, (_, i) => "sv" + i), (e2, vals) => {
-      try { const js = Array.from({length:n}, (_, i) => vals["sv" + i] || "").join(""); if (!e2 && JSON.parse(js).equip) localStorage.setItem(SAVE_KEY, js); } catch (e) {}
-      location.reload();
-    });
+  const b = $("#kickHere"), say1 = t => { if (b) { b.disabled = t === "Загружаем…"; b.querySelector("span").textContent = t; } };
+  say1("Загружаем…");
+  cloudRead((err, s) => {
+    if (err) return say1("Нет связи. Попробовать ещё раз");
+    CLOUD.adopting = true;
+    if (s) keepLocal(s);
+    location.reload();
   });
 }
-const CLOUD_CHUNK = 1800;
-function cloudStore(){ const cs = tg && tg.CloudStorage; return cs && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? cs : null; }
 function cloudPush(now){
   const cs = cloudStore(); if (!cs || !CLOUD.ready || CLOUD.adopting || CLOUD.kicked) return;
   clearTimeout(CLOUD.timer);
-  const go = () => cloudOwner(() => {
-    try {
-      const js = JSON.stringify(state), parts = [];
-      for (let i = 0; i < js.length; i += CLOUD_CHUNK) parts.push(js.slice(i, i + CLOUD_CHUNK));
-      let left = parts.length, fail = false;
-      parts.forEach((p, i) => cs.setItem("sv" + i, p, err => {
-        if (err) fail = true;
-        if (--left === 0 && !fail) cs.setItem("svmeta", parts.length + "|" + (state.savedAt || 0), e2 => { CLOUD.ok = !e2; });
+  if (!now) { CLOUD.timer = setTimeout(() => cloudPush(true), 1200); return; }
+  if (CLOUD.busy) { CLOUD.again = true; return; } /* one write at a time, or two saves would mix in one slot */
+  CLOUD.busy = true;
+  const end = ok => {
+    CLOUD.busy = false; CLOUD.ok = ok; CLOUD.tries = ok ? 0 : CLOUD.tries + 1;
+    if (!ok) { clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(() => cloudPush(true), 5000); }
+    else if (CLOUD.again) cloudPush(true);
+  };
+  cloudOwner(() => {
+    CLOUD.again = false;
+    const js = JSON.stringify(state), parts = [], slot = CLOUD.slot === CK.slots[0] ? CK.slots[1] : CK.slots[0];
+    for (let i = 0; i < js.length; i += CLOUD_CHUNK) parts.push(js.slice(i, i + CLOUD_CHUNK));
+    const entry = [slot, parts.length, state.savedAt || 0, textHash(js)].join("|");
+    let left = parts.length, fail = false;
+    parts.forEach((p, i) => cs.setItem(slot + i, p, cloudOnce(err => {
+      if (err) fail = true;
+      if (--left) return;
+      if (fail) return end(false);
+      cs.setItem(CK.head, entry + (CLOUD.entry ? ";" + CLOUD.entry : ""), cloudOnce(e2 => {
+        if (!e2) { CLOUD.slot = slot; CLOUD.entry = entry; }
+        end(!e2);
       }));
-    } catch (e) {}
-  });
-  if (now) go(); else CLOUD.timer = setTimeout(go, 1200);
+    })));
+  }, () => end(false));
+}
+/* the cloud did not answer. Nothing may be written there until it does: this device cannot know what it would erase */
+function cloudFailed(){
+  CLOUD.tries++;
+  clearTimeout(CLOUD.retry); CLOUD.retry = setTimeout(cloudPull, CLOUD.tries < 3 ? 1500 : 10000);
+  if (BOOT || CLOUD.tries < 2 || $("#cloudOv")) return;
+  const ov = document.createElement("div");
+  ov.className = "overlay kick-ov"; ov.id = "cloudOv";
+  ov.innerHTML = `<div class="frame sheet" role="alertdialog" aria-modal="true">${sheetHead("cloud", "Облако Telegram", "Сохранение пока не загрузилось")}
+    <p>Не получилось связаться с облаком. Если у вас уже есть герой, он не пропал: игра подождёт, пока облако ответит.</p>
+    <p class="note">Попытки повторяются сами каждые несколько секунд.</p>
+    <div class="row"><button class="btn primary" id="cloudAgain" type="button"><span>Попробовать сейчас</span></button></div></div>`;
+  document.body.appendChild(ov); decorate(ov);
+  ov.querySelector("#cloudAgain").addEventListener("click", cloudPull);
 }
 function cloudPull(){
-  const cs = cloudStore(); if (!cs) return;
-  const done = () => { CLOUD.ready = true; cloudClaim(); cloudPush(true); };
-  cs.getItem("svmeta", (err, meta) => {
-    if (err) { CLOUD.ready = true; cloudClaim(); return; }
-    const [n, at] = String(meta || "").split("|").map(Number);
-    if (!n || !(at > LOCAL_AT)) return done();
-    cs.getItems(Array.from({length:n}, (_, i) => "sv" + i), (err2, vals) => {
-      if (err2 || !vals) { CLOUD.ready = true; cloudClaim(); return; }
-      let s = null; try { s = JSON.parse(Array.from({length:n}, (_, i) => vals["sv" + i] || "").join("")); } catch (e) {}
-      if (!s || !s.equip) return done();
-      /* the cloud copy is newer: take it. Prefer a clean reload; without localStorage swap the state in place */
-      CLOUD.adopting = true; endTrip(); clearTimeout(innTimer);
-      let stored = false; try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); stored = localStorage.getItem(SAVE_KEY) !== null; } catch (e) {}
-      if (stored) { location.reload(); return; }
-      CLOUD.adopting = false; state = s; bgKey = ""; renderLog(); commit(); CLOUD.ready = true; CLOUD.ok = true; cloudClaim();
-    });
+  if (!cloudStore() || CLOUD.ready || CLOUD.adopting) return;
+  clearTimeout(CLOUD.retry);
+  cloudRead((err, s) => {
+    if (CLOUD.ready || CLOUD.adopting) return;
+    if (err) return cloudFailed();
+    const ov = $("#cloudOv"); if (ov) ov.remove();
+    if (!s || BOOT && betterSave(BOOT, s) === BOOT) { CLOUD.ready = true; cloudClaim(); cloudPush(true); return; }
+    /* the cloud copy wins: take it. Prefer a clean reload; without localStorage swap the state in place */
+    CLOUD.adopting = true; endTrip(); clearTimeout(innTimer);
+    if (keepLocal(s)) { location.reload(); return; }
+    CLOUD.adopting = false; state = s; bgKey = ""; renderLog(); commit(); CLOUD.ready = true; CLOUD.ok = true; cloudClaim();
   });
 }
 /* closing the Mini App right after a move: send the save at once */
@@ -1397,7 +1469,7 @@ function sndTickInner(){
 /* only one copy of the game plays sound: the one the player touched last silences the others
    (an old Mini App window left in the background, a second browser tab) */
 const SND_ID = Math.random().toString(36).slice(2);
-const SND_BC = "BroadcastChannel" in window ? new BroadcastChannel("ashen-paths-audio") : null;
+const SND_BC = "BroadcastChannel" in window ? new BroadcastChannel("rpg-audio") : null;
 if (SND_BC) SND_BC.onmessage = e => { if (e.data && e.data.claim && e.data.claim !== SND_ID && SND.ctx) SND.ctx.suspend(); };
 function sndResume(){
   if (!SND.ctx || !sndOn() || document.hidden) return;
@@ -1834,8 +1906,8 @@ const TC = {
   nw_attack:{n:5, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAYCAYAAAAxkDmIAAABjElEQVR42u2XMW+CQBiGP0hH5xpXShfmpkuHajqZ9h80Xbp27aqDrqyuLP4FE0fbwaVhdlHcDIGZuNKFMxcD9ODuCmnfJzEBgs97991xB0QAAAAAAACAahhVbrYtJ2XHu/3GUNUIXd4m89pSq4sq4vfXp9O561GqouG6vE3mtalWJhaxv40pOnNuri7p4/NL2QxnP5VeUVjew2BIy/mMtutVyi99KjPy+qzSK70Hs0HgOSRHCqOk1t7Clpm8hsp4i9iuVykR0fXdwLAtJ13OZ4X3Dl/epLPz6sXTv78l11tUzsnz+kH8415siEj9ICZe7gcx9bodqUFmx7z3kBzp+bFfqwAyBVL1MiSSUTfn3C1aK0PkaXO9BfW6ndP1MEqIXZcpim05Ke9lbh2DqztHZ0aRW2SyCC/R/EyUeXp/y12WoTqnzTUS+kzK5OPsdJLNnrGKAThzUxglk6xjo91+M9WRwecoGNxRWT901kj6JYs1vgyZQYBfv9+U+bPsEwZ/s34AAAAAAAAA+Id8A1/HaFrs3yMCAAAAAElFTkSuQmCC"},
   nw_hit:{n:5, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAYCAYAAAAxkDmIAAABgklEQVR42u2VvW6DMBSFr1FHZiIWhqZT56hDlzJWKm/QjWdgDUtXnoGn4AHatWLOFDIgRQhmKytdYuRQtfzYbpP2fJKlGMK9x+fa10QAAAAAAACAabApf765vm3F7+1uw1STN2XZxXM8j5lYoG7Nl5bjakqCKAy6eZJSq7IYubhirrvIujVfYg4LTexvY43dQaulQ69v70bFNGXZ9k+2KqY1m86h6j0bm0Bmzw9U1Xz2fTOmiCrtWtxXunX/hDdD8YmI8qIhLS1aJMiL5uR5VXNyF/bJxX9OxY3CgFZLh/b88Ol9FAazdI/xJi8aen7ytZ/ifo4p3g+2aP/hrtuZYhCRkYXoYLvbsCTNOlNk3VXNKUkzbSe47427sClJM63r6eeY6j2bs1PdhX3WLfq77qOq3bQ3unNYE1pEfBxU1VzMZ+F4HpMLeO8/xmJIC1urnmTJFKE9PmpXjv+FN9rjq/rPBnbPeoSRLwq7E/ENx7dUPlYRj/i/Hx8AAAAAAAAA/iEfhPROQGhzlQgAAAAASUVORK5CYII="},
   death:{n:5, uri:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAYCAYAAAAxkDmIAAABE0lEQVR42u2ZMQ7CMAxF04gzdMyAmDgCEyOXggEuxcjEEZgQQ0cuAVOkCNpg1TZu0v+3DLVTP9upU+egYvTsuheiAAAQhAqrpoI9Wlzd8gAAwF+QNUBHmyUnURtCM7XO5sc6kQCRg8q1T3leKplydiR8cBLHW563ceMamZ/atOwKWlVN1cLq7I0vPmT7H4GR8mENkVXBFtmv6XNuH4qeEwxOsHLPSldEam/K1VblHKwRcIxzRMC/gs+B04bQRBB9djiQUttzb/PkCt5sd4fcWqp6peBQkm+sn5LafHajq+V6n66vl/PxE+z9cTtpjE7aoxladA88TbgOPzNs5mBAxFd0Nbc+EAThDEaLhnCBAwEwRNIbnwK7miVeaWcAAAAASUVORK5CYII="}};
-const LOOK_HOOD = [["Пепел", "#988476"], ["Мох", "#7a8a5a"], ["Кровь", "#9a4a42"], ["Сумерки", "#6a6a9a"], ["Снег", "#c8c4c0"], ["Охра", "#b08a4a"]];
-const LOOK_CLOAK = [["Тьма", "#24222a"], ["Бордо", "#4a2028"], ["Хвоя", "#243a2c"], ["Индиго", "#262a4a"], ["Пепел", "#4a4646"]];
+const LOOK_HOOD = [["Глина", "#988476"], ["Мох", "#7a8a5a"], ["Кровь", "#9a4a42"], ["Сумерки", "#6a6a9a"], ["Снег", "#c8c4c0"], ["Охра", "#b08a4a"]];
+const LOOK_CLOAK = [["Тьма", "#24222a"], ["Бордо", "#4a2028"], ["Хвоя", "#243a2c"], ["Индиго", "#262a4a"], ["Камень", "#4a4646"]];
 const STEEL = {rusty_sword:"#9a6a4a", iron_sword:"#8798b1", bone_dagger:"#d8ccb0", war_axe:"#a0a4b0"};
 const tcSet = () => { const e = state.equip, v = e.weapon && ITEMS[e.weapon].vis; return !v ? "nw" : v === "bow" ? "bw" : v !== "axe" && e.shield ? "ss" : "th"; };
 /* bow wood per weapon: the pack draws the bow and string in one pale colour */
@@ -4020,12 +4092,12 @@ function showSettings(){
     <button class="btn wide" id="mixBtn" type="button" style="width:100%;margin-bottom:14px">${icon("gear")}<span>Звуки по отдельности…</span></button>
     <label class="switch" for="hapticsToggle"><span>Вибрация при ударах</span><input type="checkbox" id="hapticsToggle"${state.haptics ? " checked" : ""}></label>
     ${tg && tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") ? `<label class="switch" for="fullToggle"><span>Полный экран</span><input type="checkbox" id="fullToggle"${tg.isFullscreen ? " checked" : ""}></label>` : ""}
-    <p class="note">${cloudStore() ? `Прогресс сохраняется в облаке Telegram — он привязан к аккаунту и доступен на всех ваших устройствах.${CLOUD.ok ? " Последнее сохранение отправлено." : ""}` : "Прогресс сохраняется на этом устройстве."}</p>
+    <p class="note">${cloudStore() ? `Прогресс сохраняется в облаке Telegram — он привязан к аккаунту и доступен на всех ваших устройствах.${CLOUD.ok ? " Последнее сохранение отправлено." : CLOUD.tries ? " Сейчас облако не отвечает, игра сохраняется на этом устройстве и отправит всё позже." : ""}` : "Прогресс сохраняется на этом устройстве."}</p>
     <p class="note">Благодарности: значки зелий — «90 Free Potions» by Alex (CC BY 4.0); оружие и монеты — «DungeonTileset II» by 0x72 (CC0); герой — пак «Tiny Characters»; шрифт — «Pizel» by SurrealEmber (CC0); ледники — «Glacial Mountains» by Vicente Nitti (CC BY 4.0); пейзажи и небо — бесплатные паки Craftpix.</p>`,
     [{label:"Начать заново", cls:"danger", fn:() => {
         const b = document.querySelector('#ov [data-i="0"] span');
         if (b.textContent !== "Стереть прогресс?") { b.textContent = "Стереть прогресс?"; return true; }
-        endTrip(); const keepName = state.name; state = freshState(); state.name = keepName; bgKey = ""; refreshOffers(); intro(); renderLog(); commit();
+        endTrip(); const keepName = state.name; state = freshState(); state.name = keepName; state.resetAt = Date.now(); bgKey = ""; refreshOffers(); intro(); renderLog(); commit();
       }},
      {label:"Готово", fn:() => {}}]);
   $("#hapticsToggle").addEventListener("change", e => { state.haptics = e.target.checked; save(); });
@@ -4046,7 +4118,7 @@ const BEAST_LORE = {
   witch:"Травницы, ушедшие в лес слишком давно. Говорят, они помнят названия всех болезней и ни одного лекарства.",
   skeleton:"Старая стража склепа. Кости держит вместе не плоть, а клятва, данная при жизни.",
   ghoul:"Трупоеды роются в старых захоронениях. Пугливы на свету и бесстрашны в темноте.",
-  cultist:"Последователи Пепла верят, что мир должен сгореть, чтобы начаться заново. Ножи они точат о надгробия.",
+  cultist:"Последователи Бездны верят, что мир должен сгореть, чтобы начаться заново. Ножи они точат о надгробия.",
   knight:"Рыцари Владыки не снимают шлемов уже сотню лет. Никто не знает, остался ли под ними хоть кто-нибудь.",
   wraith:"Говорят, это невесты, не дождавшиеся женихов с войны. Их касание вытягивает тепло, будто они всё ещё пытаются согреться.",
   snow_wolf:"Белые волки тундры охотятся в метель: в ней их не видно совсем. Только глаза.",
