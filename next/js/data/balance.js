@@ -1,0 +1,41 @@
+"use strict";
+/* every number that tunes the game lives here: the rules (core/rules.js) read it, nothing else hard-codes it */
+const BALANCE = {
+  hero:{hp:90, hpPerLevel:10, mp:45, mpPerLevel:5, atk:3, atkPerLevel:1, crit:.08, critMul:1.8, flee:.45},
+  xp:{base:25, perLevel:15, perLevel2:5, perFrontier:.1, restBonus:.05},
+  bag:20, chest:60,
+  path:{
+    find:.05,                 /* chance of the way onward for one finished exploration: never grows, never guaranteed */
+    hearthEvery:10, notes:40, fallGold:.2,
+    work:{bolt:15},           /* seconds */
+    road:{home:90, out:30, first:10, homeMeets:[1, 2], outMeets:[0, 1], foe:.6}, /* seconds of walking, meetings on the way */
+    events:{foe:.4, item:.18, coins:.14, trap:.05, lore:.23}, nightFoe:.08,
+  },
+  loot:[                      /* from = first frontier where it can be found, w = how often */
+    {id:"hp_potion", from:1, w:24}, {id:"mp_potion", from:1, w:14}, {id:"gloves", from:1, w:6}, {id:"boots", from:1, w:6}, {id:"bone_dagger", from:1, w:6},
+    {id:"hunting_bow", from:1, w:5}, {id:"iron_sword", from:2, w:6}, {id:"iron_helm", from:3, w:6}, {id:"ice_scroll", from:3, w:4}, {id:"chainmail", from:6, w:5},
+    {id:"blood_ring", from:8, w:4}, {id:"tower_shield", from:10, w:4}, {id:"yew_bow", from:12, w:4}, {id:"war_axe", from:20, w:3}, {id:"bandage", from:1, w:14}, {id:"greatsword", from:4, w:5},
+  ],
+  hit:{low:.85, high:1.15, armour:.5},
+  foe:{low:.85, high:1.15, hpCurve:[26, 1.9, .003], atkCurve:[5, .72, .002], shakenBelow:.35},
+  guard:{block:.2, shield:.35, left:.5, afterHeavy:1.25}, /* share of a blow that passes; a heavy one taken on guard opens the enemy */
+  armour:{base:16, perFrontier:1},
+  forge:{start:1, every:4, base:25, pow:1.5},   /* one more improvement for every 4 frontiers of the record */
+  practice:{range:10},
+  fight:{
+    style:{hit:.5, heavy:.2, rush:.15, guard:.15}, /* how often an enemy does what; its own "style" overrides */
+    blow:{hit:1.25, heavy:2.5, rush:1.7}, foeGuard:.5, gust:.5,
+    stepIn:.6, bowNear:.9, fleeFar:.25,             /* striking while closing in; shooting at arm's length */
+    kit:{fist:.6, sword:1.05, great:1.15, dagger:.95, bow:1}, daggerDodge:.15, daggerCrit:.06,
+  },
+  tech:{ /* cd = turns of rest after use */
+    deflect:{cd:2, k:.9}, feint:{cd:1, good:2, bad:.6}, rim:{cd:2, k:.6}, bulwark:{cd:2, left:.12, next:1.6}, halfsword:{cd:1, k:1.15}, windup:{cd:3, k:2.7},
+    slash:{cd:4, k:.7, bleed:.25, open:4}, gap:{cd:1, good:1.9, bad:1}, aim:{cd:2, k:2}, legshot:{cd:2, k:.6}, stepback:{cd:4}, bandage:{heal:.18}, rend:{cd:4, k:.6, bleed:.28}, listen:{cd:2},
+    fire:{cd:2, low:10, high:15, perLevel:1.3}, ice:{cd:3, low:5, high:8, perLevel:.6}, heal:{cd:2, low:20, high:28, perLevel:2},
+  },
+  pass:{sturdy:.7, press:1.4, riposte:1.3, scent:1.2, eye:1.15, shadow:.1, gritBelow:.33, grit:.15},
+  calm:{careful:.6, guide:.06, haggle:1.2},
+  drop:{normal:.45, elite:1},
+  storm:{onFoe:.6, low:8, high:14},
+};
+if (typeof module === "object") module.exports = BALANCE;

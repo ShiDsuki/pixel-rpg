@@ -1,0 +1,39 @@
+"use strict";
+/* ================= log ================= */
+function say(t, h, extra){ const m = {t, h, ...(extra || {})}; (t === "chat" ? state.chat : state.log).push(m); appendMsg(m); }
+const UI = {unread:{events:0, chat:0}};
+function msgHTML(m){
+  if (m.t === "title") return `<div class="msg title ${m.mood || ""}">${icon(m.icon || "swords")}<span>${m.h}</span></div>`;
+  if (m.t === "chat") return `<div class="msg chat${m.me ? " me" : ""}"><span class="who">${esc(m.who)}:</span> ${esc(m.h)}</div>`;
+  return `<div class="msg ${m.t}">${m.h}</div>`;
+}
+function appendMsg(m){
+  const tab = m.t === "chat" ? "chat" : "events", log = $(tab === "chat" ? "#chatLog" : "#log");
+  log.insertAdjacentHTML("beforeend", msgHTML(m));
+  while (log.children.length > 80) log.firstElementChild.remove();
+  requestAnimationFrame(() => log.scrollTo({top: log.scrollHeight, behavior: "smooth"}));
+  if ((state.logTab || "events") !== tab && !m.me) { UI.unread[tab]++; renderLtabs(); }
+}
+function renderLog(){
+  for (const [sel, list] of [["#log", state.log], ["#chatLog", state.chat]]) {
+    const log = $(sel);
+    log.innerHTML = list.map(msgHTML).join("");
+    log.querySelectorAll(".msg").forEach(el => el.style.animation = "none");
+    log.scrollTop = log.scrollHeight;
+  }
+  renderLtabs();
+}
+function renderLtabs(){
+  const t = state.logTab || "events";
+  document.querySelectorAll(".ltab").forEach(b => {
+    const k = b.dataset.ltab, on = k === t, n = UI.unread[k], i = b.querySelector("i");
+    b.setAttribute("aria-selected", String(on)); i.textContent = n > 9 ? "9+" : n; i.classList.toggle("on", !on && n > 0);
+  });
+  $("#log").hidden = t !== "events"; $("#stageHead").hidden = t !== "events";
+  $("#chatLog").hidden = t !== "chat"; $("#say").hidden = t !== "chat";
+  const app = $("#app"); if (app.classList.contains("chatting") !== (t === "chat")) { app.classList.toggle("chatting", t === "chat"); bgKey = ""; renderArena(); }
+}
+function setLogTab(t){
+  state.logTab = t; UI.unread[t] = 0; renderLtabs();
+  const l = $(t === "chat" ? "#chatLog" : "#log"); l.scrollTop = l.scrollHeight; save();
+}
