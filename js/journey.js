@@ -36,9 +36,11 @@ function denHTML(){
 function placeHTML(){
   const s = state, p = s.place, L = loc(); if (!p) return ""; if (P.inside(s)) return denHTML();
   const G = L.gate, more = [];
-  for (const w of P.ways(s)) more.push([`way:${w.id}`, w.icon, w.label, {small:w.cost ? w.cost + " зол." : w.work ? BALANCE.path.work[w.id] + " с" : w.small, dis:w.cost > s.gold}]);
+  for (const w of P.ways(s)) more.push([`way:${w.id}`, w.icon, w.label, {small:w.cost ? w.cost + " зол." : w.work ? BALANCE.path.work[w.id] + " с" + (w.luck < 1 ? ` · удача ${Math.round(w.luck * 100)}%` : "") : w.small, dis:w.cost > s.gold}]);
   if (P.canDescend(s)) more.push(["descend", "chev", DENS[p.den.id].entry, {small:p.den.step ? "вы там уже были" : "спуск"}]);
   if (P.canAskHosts(s)) more.push(["hosts", "fire", "К очагу", {small:"старый огонь"}]);
+  /* an ambush ahead: first deal with it, the rest of the place waits */
+  if (P.threat(s)) return more.map(([k, ic, t, o], i) => BTN(k, ic, t, {...o, cls:"way" + (i ? "" : " primary")})).join("") + `<div class="chips way-note">Впереди засада: исследовать и отдыхать пока нельзя</div>`;
   let h = BTN("explore", "torch", "Исследовать", {cls:"tight timed" + (p.found && p.open ? "" : " primary"), small:L.seconds + " с"}) + BTN("camp", "tent", "Привал");
   h += more.map(([k, ic, t, o], i) => BTN(k, ic, t, {...o, cls:"way" + (more.length % 2 && i === more.length - 1 ? " wide" : "")})).join("");
   if (p.found) h += BTN("onward", "map", "Путь дальше", {cls:"wide" + (p.open ? " primary" : ""), small:p.open ? "рубеж " + (p.frontier + 1) : G.short});

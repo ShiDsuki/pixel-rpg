@@ -5,7 +5,9 @@
    seconds  one exploration; rich = how generous its finds are
    gate     what bars the found way (none = leave at once): {todo, shut, open, short}; ways = how to open it, any one is enough:
             {id, icon, label, small} + work (its name while it goes; seconds are in balance.js) | foe | pay, need = "host": offered first,
-            help = the hosts will remember it, say = told at the start, done = [title, text] told when the way is open
+            help = the hosts will remember it, first = the hero strikes first,
+            caught = [enemy, way id, text]: it may fail and end in a fight (chances are in balance.js), say = told at the start, done = [title, text] told when the way is open
+            threat = [title, text]: after the first exploration nothing else can be done here until the way is chosen
    stories  one of them is chosen for every new place and opens its first exploration; asks = chance meetings later on
    dens     side dungeons that may lie here: {id: chance}; fire = {kind of HAVENS: chance} */
 const PLACES = {
@@ -38,9 +40,10 @@ const PLACES = {
       "За забором кто-то точит косу. Не спеша, размеренно.", "На качелях никого, но они ещё качаются.", "Из печной трубы пахнет хлебом. Живот отвечает раньше вас.", "Собака провожает вас до околицы и садится там, будто дальше нельзя."]},
   forest:{key:"forest", name:"Лес", wild:true, seconds:30, rich:1.2, going:"Идёте по лесу", enemies:["wolf", "wolf", "boar", "bandit", "outpost_orc"], stories:["charcoal", "snare", "pilgrim"], asks:["logger"],
     dens:{burrow:.35, mine:.35},
-    gate:{todo:"Миновать засаду у сосны", shut:"У поваленной сосны, за которой начинается дорога, кто-то засел.", open:"Засады больше нет", short:"впереди засада"},
-    ways:[{id:"ambush", icon:"swords", label:"Выйти к засаде", small:"бой", foe:"bandit", say:"Вы выходите к сосне не таясь. Ветки за стволом шевелятся.", done:["Засада разбита", "За сосной пусто: примятый мох, остывший котелок и чужой плащ. Больше вас здесь никто не ждёт."]},
-      {id:"sneak", icon:"run", label:"Обойти оврагом", work:"Обходите засаду", say:"Вы уходите в сторону и спускаетесь в овраг, ступая по мху.", done:["Засада позади", "Вы прошли оврагом и вышли по ту сторону сосны. Теперь вы знаете, как миновать засаду незаметно."]}],
+    gate:{todo:"Миновать засаду у сосны", shut:"У поваленной сосны, за которой начинается дорога, кто-то засел.", open:"Засады больше нет", short:"впереди засада",
+      threat:["Впереди засада", "За поваленной сосной шевелятся ветки: там сидят и ждут. Просто бродить рядом уже не выйдет. Можно напасть первым или попробовать обойти их оврагом."]},
+    ways:[{id:"ambush", icon:"swords", label:"Напасть первым", small:"враг не готов", foe:"bandit", first:true, say:"Вы подбираетесь к сосне и бросаетесь вперёд раньше, чем вас замечают.", done:["Засада разбита", "За сосной пусто: примятый мох, остывший котелок и чужой плащ. Больше вас здесь никто не ждёт."]},
+      {id:"sneak", icon:"run", label:"Обойти оврагом", work:"Обходите засаду", caught:["bandit", "ambush", "Под ногой хрустит ветка. За сосной замолкают, и через миг вам уже бегут навстречу."], say:"Вы уходите в сторону и спускаетесь в овраг, ступая по мху.", done:["Засада позади", "Вы прошли оврагом и вышли по ту сторону сосны. Теперь вы знаете, как миновать засаду незаметно."]}],
     weather:{clear:3, overcast:3, rain:2, fog:2, storm:1},
     way:"За поваленной сосной начинается дорога. Колея старая, но по ней кто-то ходит до сих пор.",
     enter:["Сосны сходятся над головой, и сразу делается тише. Впереди поперёк прогалины лежит сосна, а за ней мелькнула тень.", "Под ногами хвоя, шагов почти не слышно. У поваленной сосны качнулась ветка, хотя ветра нет."],

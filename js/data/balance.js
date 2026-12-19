@@ -8,6 +8,7 @@ const BALANCE = {
     find:.05,                 /* chance of the way onward for one finished exploration: never grows, never guaranteed */
     hearthEvery:10, notes:40, fallGold:.2,
     work:{bolt:15, sneak:30, poles:30, trail:30, bricks:40, kindle:40},   /* seconds */
+    slip:{base:.6, careful:.15, dark:.1},                                 /* getting past an ambush unseen; dark = night or fog */
     road:{home:90, out:30, first:10, homeMeets:[1, 2], outMeets:[0, 1], foe:.6}, /* seconds of walking, meetings on the way */
     events:{foe:.4, item:.18, coins:.14, trap:.05, lore:.23, den:.14, hearth:.16, ask:.07}, nightFoe:.08, /* the last three only while there is something left to meet */
     again:.4,                 /* how readily the kind of place just left comes again */

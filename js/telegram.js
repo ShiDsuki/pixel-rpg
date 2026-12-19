@@ -12,6 +12,7 @@ function initTelegram(){
     /* Telegram can minimise the Mini App without hiding the page: pause sound then */
     try { tg.onEvent && (tg.onEvent("deactivated", () => SND.ctx && SND.ctx.suspend()), tg.onEvent("activated", () => sndResume())); } catch (e) {}
     ONLINE ? netBoot() : cloudPull();
+    backButton();
     /* a tablet gets the whole screen instead of a small window in the middle */
     try {
       if (tg.requestFullscreen && tg.isVersionAtLeast("8.0")) {
@@ -26,6 +27,20 @@ function initTelegram(){
   };
   if (ONLINE) s.onerror = () => netWait("Не загрузилась часть Telegram. Проверьте связь и попробуйте снова.", "Ещё раз", () => location.reload());
   document.head.appendChild(s);
+}
+/* the phone's "back" closes what is open over the game: an entry of the journal, a window, the character */
+function backTarget(){
+  const page = document.querySelector("#bookOv [data-jback]"); if (page) return () => page.click();
+  if (document.querySelector("#bookOv, #ov")) return closeSheet;
+  if (state.view === "sheet") return () => { state.view = "scene"; commit(); };
+  return null;
+}
+function backButton(){
+  const b = tg && tg.BackButton; if (!b || !b.show) return;
+  let on = null; const sync = () => { const want = !!backTarget(); if (want !== on) { on = want; want ? b.show() : b.hide(); } };
+  b.onClick(() => { const go = backTarget(); if (go) go(); sync(); });
+  const o = new MutationObserver(sync); o.observe($("#overlayRoot"), {childList:true, subtree:true}); o.observe($("#app"), {attributes:true, attributeFilter:["class"]});
+  sync();
 }
 /* the player's own choice of the full screen, kept on this device; null = as the bot opens it */
 function fullPick(v){

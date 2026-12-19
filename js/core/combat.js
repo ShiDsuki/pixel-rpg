@@ -56,6 +56,8 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     s.enemy = R.makeEnemy(s, key, n); s.enemy.far = !o.near; s.mode = "combat"; s.defending = false; s.owes = false;
     s.fight = freshFight();
     plan(s, d); if (o.surprise) { s.enemy.far = false; s.enemy.plan = "hit"; s.owes = true; } /* the first blow is the enemy's */
+    /* the hero attacks from hiding: the enemy stands open; a bow keeps its distance */
+    if (o.first) { s.enemy.far = cls(s) === "bow"; s.enemy.plan = "rest"; }
     return s.enemy;
   }
   function plan(s, d){

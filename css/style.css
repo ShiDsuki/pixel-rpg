@@ -670,3 +670,9 @@ body::after{display:none}
 .fight-row .btn .ic{width:16px;height:16px;flex:none}
 @media (max-width:440px){.fight-row .btn:nth-last-child(n+4) .ic,.fight-row .btn:nth-last-child(n+4)~.btn .ic{display:none}}
 @media (max-width:380px){.fight-row .btn{font-size:12px}}
+/* full screen: the phone's own bar and Telegram's buttons lie over the top of the page, windows stay below them */
+:root{--in-top:calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));--in-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px))}
+.book-ov{padding-top:calc(46px + var(--in-top));padding-bottom:calc(10px + var(--in-bottom))}
+.book-x{width:38px;height:38px;top:-42px}
+.sheet{max-height:min(86vh,calc(100% - 20px - var(--in-top) - var(--in-bottom)));margin-bottom:calc(10px + var(--in-bottom))}
+#netBar{top:calc(64px + var(--in-top))}

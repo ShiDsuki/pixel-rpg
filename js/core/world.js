@@ -152,8 +152,9 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     X.begin(s, key, n || (s.place ? s.place.frontier : P.reach(s)), d, o);
     s.enemy.uid = now; snd("combat");
     if (o.hurt) s.enemy.hp = Math.max(1, s.enemy.hp - Math.round(s.enemy.max * o.hurt)); if (o.errand) s.enemy.errand = o.errand;
-    say("title", b.boss ? "Последний бой" : b.elite ? "Сильный враг!" : "Бой начался!", {icon:"swords", mood:"bad"}); say("lore", b.intro);
+    say("title", b.boss ? "Последний бой" : b.elite ? "Сильный враг!" : "Бой начался!", {icon:"swords", mood:"bad"}); if (!o.first) say("lore", b.intro);
     if (o.surprise) say("warn", "Вас застали врасплох! Враг бьёт первым.");
+    if (o.first) say("lore", "Враг не ждал нападения и открыт. Первый удар ваш, и он будет сильнее.");
     if (!s.toldFight) { s.toldFight = true; say("lore", "Над кнопками видно, что готовит враг. От тяжёлого удара лучше закрыться или отскочить, рывок и замах можно сорвать."); }
     if (b.ranged && !s.toldAim) { s.toldAim = true; say("lore", "Стрелок целится один ход, а бьёт следующим. Подойдите вплотную, пока он целится, или встретьте выстрел защитой."); }
     haptic("hit"); if (o.surprise) foeAnswer();
@@ -270,6 +271,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     const L = loc(); fx("endTrip");
     if (r.explored || r.delved) return tellExplored(r);
     if (r.type === "work") return tellDone(r.done);
+    if (r.type === "caught") { say("warn", r.say); return startCombat(r.foe, 0, {errand:r.errand, surprise:true}); }
     if (r.type === "fire") return tellFire(r.fire);
     if (r.type === "haven") { say("sys", L.name); say("lore", L.enter); snd("camp"); advanceTime(); if (!wxTable(s)[s.weather] || d.chance(.5)) rollWeather(); return; }
     if (r.type === "meet") { if (!r.foe) return tellAsk(); say("warn", "На дороге впереди кто-то стоит. Обойти не получится."); return startCombat(r.foe, r.frontier); }
@@ -303,10 +305,11 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   }
   /* the last name belongs to the last room; the others follow each other */
   function roomName(L, q, type){ const i = /foe|ask|hoard/.test(type) ? q.step : q.step - 1, last = L.room.length - 1; return L.room[q.rooms[i] === "end" ? last : Math.min(last - 1, i)]; }
+  function tellThreat(){ const t = P.alarm(s); if (!t) return; say("title", t[0], {icon:"swords", mood:"bad"}); say("warn", t[1]); haptic("hurt"); }
   function tellNews(){
     if (!P.news(s)) return;
     say("title", "Путь дальше найден!", {icon:"torch", mood:"good"}); say("lore", PLACES[s.place.kind].way);
-    const G = PLACES[s.place.kind].gate; if (!s.place.open) say("warn", G.shut);
+    const G = PLACES[s.place.kind].gate; if (!s.place.open && !G.threat) say("warn", G.shut);
     snd("level"); haptic("good"); tellLearned(X.practice(s, "way"));
   }
   function tellDown(){ const L = loc(); snd("door"); say("sys", `${L.name} · рубеж ${s.place.frontier}`); say("lore", L.enter); }
@@ -379,7 +382,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       tellDrink(c.id, R.drink(s, c.id).n); return true;
     },
     camp(){
-      if (!P.free(s) || !s.place) return false;
+      if (!P.free(s) || !s.place || P.threat(s)) return false;
       const early = s.sinceCamp < 3, h = early ? 0 : Math.round(R.maxHp(s) * .15);
       s.mode = "camp"; s.reflected = false; if (!early) { s.sinceCamp = 0; s.slept = false; } s.stats.camps++; snd("camp"); s.hp = Math.min(R.maxHp(s), s.hp + h);
       say("title", "Привал", {icon:"fire"}); say("lore", d.pick(CAMP_LINES));
@@ -418,7 +421,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     /* whatever bars the road: every place has its own ways */
     way(c){
       const w = typeof c.id === "string" && P.takeWay(s, c.id, now); if (!w) return false; say("lore", w.say);
-      if (w.foe) startCombat(w.foe, 0, {errand:w.id}); if (w.pay) { snd("gold"); tellDone(w.done); } return true;
+      if (w.foe) startCombat(w.foe, 0, {errand:w.id, first:w.first}); if (w.pay) { snd("gold"); tellDone(w.done); } return true;
     },
     delve:() => !!P.delve(s, now),
     descend(){ if (!P.descend(s)) return false; tellDown(); return true; },
@@ -526,7 +529,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     finish(); return end(ok && cmd.k !== "tick", did || held && !P.onHold(s));
   }
   function finish(){
-    tellNews(); if (P.onHold(s)) P.walkOn(s, now);
+    tellNews(); tellThreat(); if (P.onHold(s)) P.walkOn(s, now);
     for (const a of ACH) if (s.ach[a.id] == null && a.test(s)) { s.ach[a.id] = s.stats.days; say("title", `Запись в дневнике: ${a.name}`, {icon:"scroll", mood:"good"}); }
     s.hp = Math.min(s.hp, R.maxHp(s)); s.mp = Math.min(s.mp, R.maxMp(s)); s.log = s.log.slice(-60); s.chat = s.chat.slice(-60);
   }

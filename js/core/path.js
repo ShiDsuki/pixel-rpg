@@ -57,8 +57,13 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
   }
 
   /* --- timed actions inside a place --- */
+  /* an ambush already noticed: until it is fought or passed by there is no exploring, no camp and no going down */
+  const threat = s => !!s.place && !s.place.open && !inside(s) && s.place.tries > 0 && !!(placeOf(s).gate || {}).threat;
+  const slip = s => Math.min(.95, E.slip.base + (calm(s, "careful") ? E.slip.careful : 0) + (s.time === 3 || s.weather === "fog" ? E.slip.dark : 0));
+  /* told once, when nothing more urgent is going on */
+  function alarm(s){ if (!threat(s) || s.place.warned || !free(s)) return null; s.place.warned = true; return placeOf(s).gate.threat; }
   function explore(s, now){
-    if (!free(s) || !s.place || inside(s)) return null;
+    if (!free(s) || !s.place || inside(s) || threat(s)) return null;
     const ms = placeOf(s).seconds * 1000 / speed(s);
     return s.act = {kind:"explore", start:now, end:now + ms, p:s.place.found ? 0 : calm(s, "guide") ? B.calm.guide : E.find};
   }
@@ -66,8 +71,8 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
   /* the ways to open what bars the road: those on offer now, with their price */
   const price = (s, base, n) => Math.round(base * R.growth(n || (s.place ? s.place.frontier : 1)));
   function ways(s){
-    if (!s.place || s.place.open || inside(s)) return [];
-    return (placeOf(s).ways || []).filter(w => !w.need || s.place[w.need]).map(w => ({...w, cost:w.pay ? price(s, w.pay) : 0}));
+    if (!s.place || s.place.open || inside(s) || (placeOf(s).gate || {}).threat && !threat(s)) return [];
+    return (placeOf(s).ways || []).filter(w => !w.need || s.place[w.need]).map(w => ({...w, cost:w.pay ? price(s, w.pay) : 0, luck:w.caught ? slip(s) : 1}));
   }
   function takeWay(s, id, now){
     const w = free(s) && ways(s).find(x => x.id === id); if (!w || w.cost > s.gold) return null;
@@ -75,8 +80,8 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     return w;
   }
   /* --- the side dungeon --- */
-  const canDescend = s => free(s) && !!s.place && !!s.place.den && s.place.den.seen && !s.place.den.in && !s.place.den.done;
-  function descend(s){ if (!canDescend(s)) return false; return s.place.den.in = true; }
+  const canDescend = s => free(s) && !threat(s) && !!s.place && !!s.place.den && s.place.den.seen && !s.place.den.in && !s.place.den.done;
+  function descend(s){ if (!canDescend({...s, place:s.place && {...s.place, tries:0}})) return false; return s.place.den.in = true; }
   function ascend(s){ if (!free(s) || !inside(s)) return false; s.place.den.in = false; return true; }
   function delve(s, now){
     if (!free(s) || !inside(s) || s.place.den.done) return null;
@@ -107,7 +112,7 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     p.done[w.id] = 1; if (w.help) p.help = true; return {done:w.done, opened:true};
   }
   /* --- old hearths --- */
-  const canAskHosts = s => free(s) && !!s.place && !inside(s) && !!s.place.fire && s.place.fire.met && !s.place.fire.known;
+  const canAskHosts = s => free(s) && !threat(s) && !!s.place && !inside(s) && !!s.place.fire && s.place.fire.met && !s.place.fire.known;
   function askHosts(s){ if (!canAskHosts(s)) return false; s.ask = {id:"hearth_" + s.place.fire.kind}; return true; }
   function learnFire(s){
     const p = s.place, f = p && p.fire; if (!f || f.known) return null; f.known = true;
@@ -190,8 +195,10 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     if (now < a.end) return null;
     s.act = null;
     if (a.kind === "work") {
+      const w = (placeOf(s).ways || []).find(x => x.id === a.what);
+      if (w && w.caught && !d.chance(slip(s))) return {type:"caught", foe:w.caught[0], errand:w.caught[1], say:w.caught[2]};
       s.place.done[a.what] = 1; if (a.what === "kindle") return {type:"fire", fire:learnFire(s)};
-      const w = placeOf(s).ways.find(x => x.id === a.what); openGate(s); if (w.help) s.place.help = true; return {type:"work", done:w.done};
+      openGate(s); if (w.help) s.place.help = true; return {type:"work", done:w.done};
     }
     if (a.kind === "delve") return {...room(s, d), delved:true};
     s.place.tries++;
@@ -259,6 +266,6 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     const x = s.chest[i]; if (!x || !R.addItem(s, x.id, x.n)) return false;
     s.chest.splice(i, 1); return true;
   }
-  return {KINDS, kinds, free, reach, hearths, hearthFor, enter, leave, explore, ways, takeWay, toil, cancel, loot, inside, denOf, canDescend, descend, ascend, delve, won, hoard, canAskHosts, askHosts, learnFire, haven, options, roadBlock, setOut, onHold, walkOn, left, total, settle, news, openGate, answer, canGo, goOn, fall, store, fetch};
+  return {KINDS, kinds, free, reach, hearths, hearthFor, enter, leave, threat, alarm, explore, ways, takeWay, toil, cancel, loot, inside, denOf, canDescend, descend, ascend, delve, won, hoard, canAskHosts, askHosts, learnFire, haven, options, roadBlock, setOut, onHold, walkOn, left, total, settle, news, openGate, answer, canGo, goOn, fall, store, fetch};
 }
 if (typeof module === "object") module.exports = {makePath};
