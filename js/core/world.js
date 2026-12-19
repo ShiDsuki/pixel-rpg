@@ -1,0 +1,508 @@
+"use strict";
+/* The whole game as one function: act(state, command, now, dice). It checks that the command is allowed, changes the
+   state and returns what the screen has to show. The same file runs in the browser (a game without a server) and on the
+   server, where the clock and the dice cannot be touched by the player.
+
+   A command is {k:"name", ...arguments}. The answer is {ok, state, cues}. A cue is [name, ...arguments]:
+     ["say", t, h, extra]     a line of the log (already added to state.log)
+     ["beat", patch, ms]      show the state as it is in "patch", then wait: the enemy answers after a pause
+     anything else            an effect with that name in js/play.js; it changes nothing */
+function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, KITS, TECH, PASS, CALM, B}, opts = {}){
+  let s, now, d, out; /* the hero, the time, the dice and the cues of the command being carried out */
+  const own = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);
+
+  /* --- telling --- */
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
+  const N = (v, k = "hurt") => `<b class="n n-${k}">${v}</b>`, IREF = id => `<span class="item-ref">${ITEMS[id].name}</span>`, g = (e, m, f) => e.f ? f : m;
+  const fx = (...a) => { out.push(a); }, snd = k => fx("snd", k), haptic = k => fx("haptic", k), pop = (...a) => fx("pop", ...a);
+  function say(t, h, extra){ const m = {t, h, ...(extra || {})}; (t === "chat" ? s.chat : s.log).push(m); fx("say", m); }
+  const SHOWN = ["hp", "mp", "gold", "mode", "enemy", "fight", "defending", "inv", "loc", "place", "act", "ask", "sleeping", "restHours", "time", "clock", "weather"];
+  const beat = ms => fx("beat", JSON.parse(JSON.stringify(Object.fromEntries(SHOWN.map(k => [k, s[k] ?? null])))), ms);
+
+  /* --- the calendar, the weather, prices: also asked by the screen, so the hero is an argument --- */
+  const loc = (h = s) => PLACES[h.loc] || PLACES.camp;
+  const HSTART = [5, 11, 17, 23], gameHour = h => (HSTART[h.time || 0] + Math.min(5, h.clock || 0)) % 24;
+  const SEASONS = [
+    {key:"summer", name:"Лето", start:"Снега сходят. Земля снова дышит теплом, по обочинам лезет трава."},
+    {key:"autumn", name:"Осень", start:"Листья желтеют и облетают. По утрам над полями стелется туман, а дожди идут всё чаще."},
+    {key:"winter", name:"Зима", start:"Ночью ударил мороз, а к утру всё замело. Пришла зима."},
+  ];
+  const SEASON_DAYS = 5;
+  const season = h => SEASONS.find(x => x.key === h.seasonPick) || SEASONS[Math.floor((h.stats && h.stats.days || 0) / SEASON_DAYS) % SEASONS.length];
+  const winter = h => season(h).key === "winter", daysLeft = h => SEASON_DAYS - (h.stats.days || 0) % SEASON_DAYS;
+  /* winter turns rain into snow and storms into blizzards above ground */
+  function wxTable(h, L = loc(h)){
+    const t = L.weather; 
+    if (season(h).key === "autumn") return {...t, rain:(t.rain || 0) + 1, fog:(t.fog || 0) + 1};
+    if (!winter(h)) return t;
+    const o = {}; for (const [k, v] of Object.entries(t)) { const m = k === "rain" ? "snow" : k === "storm" ? "blizzard" : k; o[m] = (o[m] || 0) + v; }
+    o.frost = (o.frost || 0) + 1; return o;
+  }
+  const SHOP = {hp_potion:15, mp_potion:15, bandage:6, wood_shield:25, boots:40, bone_dagger:40, iron_helm:45, hunting_bow:55, greatsword:60, ice_scroll:60};
+  function sellPrice(h, id){
+    const it = ITEMS[id], k = X.has(h, "haggle") ? B.calm.haggle : 1;
+    if (own(SHOP, id)) return Math.max(2, Math.round(SHOP[id] / 2 * k));
+    return Math.max(3, Math.round(((it.atk || 0) * 5 + (it.def || 0) * 5 + (it.mp || 0) * .6 + (it.crit || 0) * 80 + (it.flee || 0) * 40 + (it.block || 0) * 60) * k));
+  }
+  const REST_AT = [
+    {h:5, name:"До рассвета", wake:"Рассвет", icon:"sun", line:"Вы просыпаетесь с первыми лучами. Небо на востоке светлеет."},
+    {h:11, name:"До полудня", wake:"Полдень", icon:"sun", line:"Вы просыпаетесь, когда солнце уже стоит высоко."},
+    {h:17, name:"До заката", wake:"Закат", icon:"moon", line:"Вы просыпаетесь, когда солнце клонится к закату и тени становятся длинными."},
+    {h:23, name:"До полуночи", wake:"Полночь", icon:"moon", line:"Вы просыпаетесь посреди ночи. Вокруг тихо, только где-то далеко ухает сова."},
+  ];
+  const REST_HEAL = {inn:.15, main:.15, camp:.1}; /* share of max health and mana restored per hour */
+  const SLEEP_HOUR = 380, SLEEP_FIRST = 700, SLEEP_AHEAD = 5000;      /* real milliseconds of one game hour asleep */
+  const hoursUntil = (h, to) => (to - gameHour(h) + 24) % 24 || 24, innPrice = hrs => 6 + Math.ceil(hrs / 3);
+  const restWhere = h => h.inn ? "inn" : h.mode === "camp" ? "camp" : loc(h).main && h.mode === "explore" ? "main" : null;
+  const idle = h => !h.sleeping && !h.act && !h.ask;
+  const inTown = h => idle(h) && h.mode === "explore" && !!loc(h).main && !h.inn;
+  const byFire = h => !h.sleeping && !h.act && (h.mode === "camp" || h.mode === "explore" && !!loc(h).main && !h.inn);
+
+  function setWeather(key){ s.wxAge = 0; if (s.weather === key) return; s.weather = key; say("wx", WEATHER[key].start); }
+  function rollWeather(){
+    const table = wxTable(s), keys = Object.keys(table).filter(k => k !== s.weather && (!WEATHER[k].night || s.time === 3)); if (!keys.length) return;
+    let r = d.roll() * keys.reduce((a, k) => a + table[k], 0);
+    for (const k of keys) { r -= table[k]; if (r <= 0) return setWeather(k); }
+  }
+  const TIME_MSG = ["Светает. Небо на востоке розовеет, птицы пробуют голоса.", "Солнце поднимается выше. Наступает день.", "Солнце клонится к закату, тени становятся длинными.", "Темнеет. На небе одна за другой проступают звёзды."];
+  function seasonTurn(prev){
+    const n = season(s); if (n.key === prev.key) return;
+    say("title", n.name, {icon:n.key === "winter" ? "snow" : n.key === "autumn" ? "cloud" : "sun"}); say("lore", n.start);
+    if (!wxTable(s)[s.weather]) rollWeather();
+  }
+  function advanceTime(to, quiet){
+    const prev = s.time; s.time = to == null ? (s.time + 1) % 4 : to; s.clock = 0;
+    if (s.time === prev) return;
+    if (s.time === 0) { const was = season(s); s.stats.days++; seasonTurn(was); }
+    if (!quiet) say("wx", TIME_MSG[s.time]);
+    if (WEATHER[s.weather].night && s.time !== 3) rollWeather();
+  }
+
+  /* --- experience, finds, deeds --- */
+  const restLeft = () => Math.max(0, (s.restUntil || 0) - now);
+  function gainXp(n){
+    if (restLeft() && n > 0) { const b = Math.max(1, Math.round(n * B.xp.restBonus)); n += b; say("heal", `Отдых в трактире: ещё ${N("+" + b, "deal")} опыта.`); }
+    for (const level of R.addXp(s, n)) {
+      say("title", `Новый уровень: ${level}!`, {icon:"star", mood:"good"}); snd("level");
+      say("heal", `Сила растёт. Здоровье и мана восстановлены, атака ${N("+1", "deal")}.`); haptic("good");
+    }
+  }
+  function tellLearned(ids){
+    for (const id of ids) { const t = X.SKILLS[id]; say("title", `Вы освоили: ${t.name}`, {icon:t.icon, mood:"good"}); say("lore", `${t.desc} Выбрать можно у огня, в «Подготовке».`); snd("level"); haptic("good"); }
+  }
+  const ACH = [
+    {id:"step", icon:"torch", name:"Первый шаг", desc:"Осмотреться за пределами лагеря", pts:5, test:h => h.stats.steps >= 1},
+    {id:"blood", icon:"swords", name:"Первая кровь", desc:"Победить первого врага", pts:5, test:h => h.stats.kills >= 1},
+    {id:"fire", icon:"fire", name:"Огонь в ночи", desc:"Разбить первый лагерь", pts:5, test:h => h.stats.camps >= 1},
+    {id:"think", icon:"flame", name:"Тихие мысли", desc:"Записать три мысли у костра", pts:10, test:h => h.thoughts.length >= 3},
+    {id:"hands", icon:"scroll", name:"Нужные руки", desc:"Выполнить пять заданий", pts:10, test:h => h.stats.quests >= 5},
+    {id:"hunt", icon:"claw", name:"Охотник", desc:"Победить двадцать пять врагов", pts:10, test:h => h.stats.kills >= 25},
+    {id:"lore", icon:"skull", name:"Знаток тварей", desc:"Встретить четыре разных существа", pts:10, test:h => Object.keys(h.seen).length >= 4},
+    {id:"week", icon:"moon", name:"Неделя в пути", desc:"Провести в дороге семь дней", pts:10, test:h => h.stats.days >= 7},
+    {id:"hearth", icon:"fire", name:"Свой огонь", desc:"Дойти до первого путевого очага", pts:15, test:h => h.record >= 10},
+  ];
+  function init(h){
+    h.seen = h.seen || {}; h.kills = h.kills || {}; h.thoughts = h.thoughts || []; h.qdone = h.qdone || []; h.ach = h.ach || {}; h.log = h.log || []; h.chat = h.chat || [];
+    h.stats = Object.assign({steps:0, kills:0, gold:0, quests:0, camps:0, days:1}, h.stats || {});
+  }
+
+  /* --- quests: posted on the board in the camp, rewarded on return --- */
+  const KILL_TXT = ["Караванщики боятся ходить, пока они там бродят. Где встретите — неважно.", "Вдова мельника платит за каждого.", "Смотритель просит проредить их: к огню стали подходить слишком близко."];
+  const EXP_TXT = ["Человек с картами у костра просит осмотреться получше: %n раз, место «%L», рубеж любой.", "Пропал пастух. Поищите следы: %n раз, место «%L», рубеж любой.", "Травница просит приметить, где что растёт: %n раз, место «%L», рубеж любой."];
+  function makeQuest(){
+    const kind = d.pick(P.KINDS), L = PLACES[kind], k = R.growth(P.reach(s));
+    if (d.chance(.6)) {
+      const key = d.pick(L.enemies), b = ENEMIES[key], n = d.rnd(2, 3);
+      return {id:s.qid++, type:"kill", key, loc:kind, n, have:0, gold:Math.round((n * b.gold[1] + 16) * k), xp:Math.round(n * b.xp * .8 * k), title:`${b.name} ×${n}`, desc:d.pick(KILL_TXT)};
+    }
+    const n = d.rnd(4, 6);
+    return {id:s.qid++, type:"explore", loc:kind, n, have:0, gold:Math.round((14 + n * 5) * k), xp:Math.round(n * 6 * k), title:`Разведка: ${L.name.toLowerCase()}`, desc:d.pick(EXP_TXT).replace("%n", n).replace("%L", L.name)};
+  }
+  function refreshOffers(){
+    const taken = s.quests.map(q => q.title); s.offers = [];
+    for (let i = 0; i < 12 && s.offers.length < 3; i++) { const q = makeQuest(); if (!taken.includes(q.title) && !s.offers.some(o => o.title === q.title)) s.offers.push(q); }
+  }
+  function questProgress(kind, key){
+    for (const q of s.quests) {
+      if (q.done || q.type !== kind || kind === "kill" && q.key !== key || kind === "explore" && q.loc !== s.loc) continue;
+      if (++q.have >= q.n) { q.done = true; say("title", `Задание выполнено: ${q.title}`, {icon:"scroll", mood:"good"}); say("lore", "Награда ждёт в главном лагере."); haptic("good"); }
+    }
+  }
+  function claimQuests(){
+    const done = s.quests.filter(q => q.done); if (!done.length) return;
+    s.quests = s.quests.filter(q => !q.done);
+    for (const q of done) {
+      s.gold += q.gold; s.stats.gold += q.gold; s.stats.quests++;
+      s.qdone = [{title:q.title, desc:q.desc, gold:q.gold, xp:q.xp, loc:q.loc, type:q.type, key:q.key, n:q.n, day:s.stats.days}, ...s.qdone].slice(0, 30);
+      say("loot", `Награда за «${q.title}»: ${N("+" + q.gold, "gold")} золота, ${N("+" + q.xp, "deal")} опыта.`); gainXp(q.xp);
+    }
+  }
+
+  /* --- the fight: core/combat.js decides, here it is told --- */
+  function startCombat(key, n, o = {}){
+    const b = ENEMIES[key]; s.seen[key] = 1; fx("endTrip"); fx("toScene");
+    X.begin(s, key, n || (s.place ? s.place.frontier : P.reach(s)), d, o);
+    s.enemy.uid = now; snd("combat");
+    if (o.hurt) s.enemy.hp = Math.max(1, s.enemy.hp - Math.round(s.enemy.max * o.hurt)); if (o.errand) s.enemy.errand = true;
+    say("title", b.boss ? "Последний бой" : b.elite ? "Элитный враг!" : "Бой начался!", {icon:"swords", mood:"bad"}); say("lore", b.intro);
+    if (o.surprise) say("warn", "Вас застали врасплох! Враг бьёт первым.");
+    if (!s.toldFight) { s.toldFight = true; say("lore", "Над кнопками видно, что готовит враг. От тяжёлого удара лучше закрыться или отскочить, рывок и замах можно сорвать."); }
+    haptic("hit"); if (o.surprise) foeAnswer();
+  }
+  const showHurt = n => fx("hurt", n), showFoeHurt = (n, crit, delay) => fx("foeHurt", n, !!crit, delay || 0);
+  const hurtPlayer = n => { R.damageHero(s, n); showHurt(n); };
+  const tellFalter = e => say("warn", `${e.name} ${g(e, "дрогнул", "дрогнула")}, но продолжает атаку!`);
+  const BLOW = {sword:"Вы рубите мечом", dagger:"Вы бьёте кинжалом", axe:"Вы обрушиваете секиру", great:"Вы бьёте двуручным мечом с плеча", bow:"Стрела находит цель"};
+  const TECH_BLOW = {
+    feint:"Вы показываете удар с одной стороны и бьёте с другой", rim:"Вы бьёте кромкой щита", halfsword:"Короткий точный удар в сочленение", slash:"Кинжал чертит по ноге врага",
+    rend:"Вы режете с оттягом", gap:"Короткий укол", aim:"Вы задерживаете дыхание и спускаете тетиву", legshot:"Стрела бьёт в ногу", counter:"И тут же отвечаете",
+  };
+  function tellStrike(v, e){
+    const lead = TECH_BLOW[v.tech] || (v.bow && v.far ? "Вы стреляете издали" : BLOW[s.equip.weapon && ITEMS[s.equip.weapon].vis] || "Вы бьёте кулаком");
+    say("deal", `${v.crit ? v.bow ? "Меткий выстрел! " : "Сокрушительный удар! " : ""}${lead}. ${e.name} получает ${N(v.dmg, "deal")} урона.${v.heavy ? " Замах удался." : ""}${v.shut ? " Поднятая защита приняла половину удара." : ""}`);
+    haptic("hit"); fx("strike", v.dmg, v.crit, v.bow, v.tech === "counter" ? 260 : 0); if (v.falters) tellFalter(e);
+  }
+  function tellSpell(v, e){
+    const note = v.mod > 1 ? " Погода усиливает чары." : v.mod < 1 ? " Погода гасит часть силы." : ""; fx("cast", v.id); snd(v.id);
+    if (v.id === "heal") { pop("hero", "+" + v.heal, "heal"); say("heal", `Тёплый свет окутывает раны. ${N("+" + v.heal, "heal")} здоровья.${note}`); return haptic("good"); }
+    if (v.id === "fire") { say("magic", `Огненная стрела срывается с пальцев. ${e.name} получает ${N(v.dmg, "deal")} урона.${note}`); showFoeHurt(v.dmg, false, 400); }
+    if (v.id === "ice") { say("magic", `Иней сковывает врага: ${N(v.dmg, "deal")} урона, ${e.name} не может двигаться${v.turns > 1 ? " два хода" : ""}.${note}`); showFoeHurt(v.dmg, false, 440); }
+    haptic("hit"); if (v.falters) tellFalter(e);
+  }
+  function tellDrink(id, n){
+    const it = ITEMS[id]; snd("drink");
+    if (it.use === "heal") { fx("glow"); pop("hero", "+" + n, "heal"); say("heal", `Вы выпиваете ${IREF(id)}: ${N("+" + n, "heal")} здоровья.`); }
+    if (it.use === "mana") { pop("hero", "+" + n, "mana"); say("magic", `Вы выпиваете ${IREF(id)}: ${N("+" + n, "mana")} маны.`); }
+  }
+  const TELL = {
+    strike:tellStrike, spell:tellSpell,
+    miss:(v, e) => {
+      say("wx", v.why === "back" ? "Удар рассекает воздух там, где вы только что стояли." : v.why === "dodge" ? `Вы уходите в сторону. ${e.name} промахивается.` : `${e.name} бьёт наугад: ${s.weather === "fog" ? "туман" : "метель"} скрывает вас. Промах!`);
+      pop("hero", "Промах", "deal", true); snd("whoosh");
+    },
+    raise:v => { snd("guard"); say("deal", v.shield ? "Вы поднимаете щит и ждёте удара." : "Вы закрываетесь и ждёте удара."); },
+    bulwark:() => { snd("guard"); say("deal", "Вы уходите за щит целиком."); },
+    deflectReady:() => { snd("guard"); say("deal", "Вы выставляете клинок и ловите движение врага."); },
+    windup:() => { snd("guard"); say("deal", "Вы заносите оружие. Следующий удар будет сокрушительным."); },
+    wound:() => say("deal", "Рана кровоточит."),
+    stop:(v, e) => say("deal", {heavy:`Замах сорван! ${e.name} теряет ход.`, rush:`Рывок остановлен! ${e.name} теряет ход.`, close:`${e.name} не может подойти.`}[v.plan]),
+    back:() => { snd("whoosh"); say("deal", "Вы отскакиваете назад."); },
+    bandage:v => { fx("glow"); snd("heal"); pop("hero", "+" + v.n, "heal"); say("heal", `Вы стягиваете рану бинтом: ${N("+" + v.n, "heal")} здоровья.`); },
+    marked:() => say("wx", "Вы замираете и слушаете. Шаги, дыхание, хруст ветки. Теперь ясно, где враг."),
+    drink:v => tellDrink(v.id, v.n),
+    caught:() => say("warn", "Сбежать не вышло!"),
+    fled:v => { snd("whoosh"); say("lore", `Вы скрываетесь${{fog:" в тумане", blizzard:" в метели"}[s.weather] || s.time === 3 && " в темноте" || ""}. ${v.name} теряет вас из виду.`); },
+    frozen:(v, e) => say("magic", `${e.name} ${g(e, "скован", "скована")} льдом и пропускает ход.`),
+    foeGuard:(v, e) => say("lore", `${e.name} закрывается и выжидает.`),
+    close:(v, e) => say("warn", `${e.name} подходит вплотную.`),
+    foeWait:(v, e) => say("lore", `${e.name} топчется рядом, выбирая момент.`),
+    parry:(v, e) => { say("deal", `${e.name} ${v.verb}, но клинок отводит удар в сторону.`); pop("hero", "Отвод", "deal", true); snd("block"); },
+    block:(v, e) => { say("deal", `${e.name} ${v.verb}, но щит принимает удар целиком!`); pop("hero", "Блок", "deal", true); haptic("hit"); snd("block"); },
+    guard:(v, e) => { snd("block"); say("hurt", `${v.shield ? "Щит" : "Защита"} смягчает удар: ${e.name} ${v.verb} — ${N(v.dmg)} урона.`); showHurt(v.dmg); },
+    hit:(v, e) => { say("hurt", `${v.through ? "Отвод не удержал. " : ""}${{heavy:"Тяжёлый удар! ", rush:"Рывок! "}[v.plan] || ""}${e.name} ${v.verb} — ${N(v.dmg)} урона!`); showHurt(v.dmg); },
+    windupLost:() => say("warn", "Удар сбил ваш замах."),
+    grit:v => { fx("glow"); pop("hero", "+" + v.n, "heal"); say("heal", `Второе дыхание! ${N("+" + v.n, "heal")} здоровья.`); },
+    bleed:(v, e) => { say("deal", `${e.name} теряет кровь: ${N(v.dmg, "deal")} урона.`); pop("foe", String(v.dmg), "deal", true, 250); },
+    open:v => { say("deal", `Рана раскрывается на бегу: ${N(v.dmg, "deal")} урона!`); showFoeHurt(v.dmg, true, 150); },
+  };
+  const tellAll = (ev, e) => ev.forEach(v => TELL[v.t](v, e));
+  function fight(what){
+    const e = s.enemy, ev = X.move(s, what, d); if (!ev) return false;
+    tellAll(ev, e); if (s.mode === "combat") foeAnswer(); return true;
+  }
+  /* the hero has moved: the enemy falls or answers. Both halves of the round are settled in one command */
+  function foeAnswer(){
+    const e = s.enemy;
+    if (e.hp <= 0) { beat(s.equip.weapon && ITEMS[s.equip.weapon].vis === "bow" ? 570 : 380); s.owes = false; return win(); }
+    beat(650); tellAll(X.reply(s, d), e);
+    if (s.hp <= 0) die(); else if (e.hp > 0) weatherTick();
+    if (s.mode === "combat" && e.hp <= 0) win();
+  }
+  function win(){
+    const e = s.enemy, {mult, gold, xp, drop} = R.reward(s, d);
+    say("title", `${e.name} ${g(e, "повержен", "повержена")}!`, {icon:"skull", mood:"good"});
+    say("loot", `Опыт ${N("+" + xp, "deal")}${gold ? `, золото ${N("+" + gold, "gold")}` : ""}${mult > 1 ? " — кровавая луна удваивает добычу" : ""}.`);
+    const learned = X.finish(s);
+    s.gold += gold; s.mode = "explore"; s.enemy = null; s.defending = false; s.owes = false; fx("foeDead"); snd("win");
+    questProgress("kill", e.key); s.kills[e.key] = (s.kills[e.key] || 0) + 1; s.stats.kills++; s.stats.gold += gold; haptic("good");
+    if (d.chance(drop)) { const id = P.loot(e.frontier, d); if (R.addItem(s, id)) { say("loot", `Вы находите: ${IREF(id)}.`); snd("loot"); } else say("warn", `Сумка полна — ${IREF(id)} остаётся лежать.`); }
+    gainXp(xp); tellLearned(learned);
+    if (e.errand && P.openGate(s)) say("lore", "Старик выходит во двор, долго смотрит на крысу и крякает. «Ну, вот и поспим». Он гремит ключами, и тяжёлый засов ложится на землю. Двор открыт.");
+  }
+  function die(){
+    s.mode = "dead"; s.enemy = null; s.fight = null; s.owes = false; s.defending = false; fx("heroDeath"); snd("death");
+    say("title", "Тьма смыкается…", {icon:"skull", mood:"bad"}); say("lore", "Фонарь выпадает из руки, но не гаснет.");
+  }
+  /* weather acts at the end of every round */
+  function weatherTick(){
+    const e = s.enemy, W = R.weather(s), top = R.maxMp(s);
+    if (W.mana && s.mp < top) { const m = Math.min(W.mana, top - s.mp); s.mp += m; pop("hero", "+" + m, "mana", true); }
+    if (W.chill) { say("wx", `Метель пробирает до костей: ${N("−" + W.chill)} здоровья вам и врагу.`); e.hp -= W.chill; hurtPlayer(W.chill); if (s.hp <= 0) return die(); }
+    if (W.lightning && d.chance(W.lightning)) {
+      const onFoe = d.chance(B.storm.onFoe), n = d.rnd(B.storm.low, B.storm.high); fx("lightning", onFoe); haptic("hit");
+      if (onFoe) { say("wx", `Удар молнии! ${e.name} получает ${N(n, "deal")} урона.`); if (R.damageEnemy(s, n)) tellFalter(e); showFoeHurt(n, false, 60); }
+      else { say("wx", `Молния бьёт рядом с вами — ${N(n)} урона!`); hurtPlayer(n); if (s.hp <= 0) return die(); }
+    }
+  }
+
+  /* --- the road: core/path.js decides, here it is told --- */
+  function tellStep(r){
+    const L = loc(); fx("endTrip");
+    if (r.explored) return tellExplored(r);
+    if (r.type === "work") { say("title", "Засов снят", {icon:"chest", mood:"good"}); say("lore", "Вы поднимаете плечом тяжёлый брус и сбрасываете его на землю. Ворота двора открываются со скрипом."); snd("door"); return haptic("good"); }
+    if (r.type === "meet") { if (!r.foe) return tellAsk(); say("warn", "На дороге впереди кто-то стоит. Обойти не получится."); return startCombat(r.foe, r.frontier); }
+    if (r.type === "home") { say("sys", L.name); say("lore", winter(s) && L.winterEnter || L.enter); snd("camp"); advanceTime(); if (d.chance(.5)) rollWeather(); claimQuests(); return refreshOffers(); }
+    if (r.type === "enter") tellEnter(r);
+  }
+  function tellEnter(r){
+    const L = loc(); s.sinceCamp = 3; s.slept = false; s.defending = false; s.fight = null;
+    say("sys", `${L.name} · рубеж ${r.frontier}`);
+    if (r.first) say("title", r.frontier === 1 ? "Первый рубеж" : `Новый рубеж: ${r.frontier}`, {icon:"torch", mood:"good"});
+    say("lore", d.pick(winter(s) && L.winterEnter || L.enter));
+    if (r.lit) { say("title", "Путевой очаг разгорается", {icon:"fire", mood:"good"}); say("heal", `Уголёк в фонаре вспыхивает, и старый очаг у дороги отвечает ему. Теперь фонарь приведёт вас сюда, к рубежам ${r.lit}–${r.lit + B.path.hearthEvery - 1}.`); }
+    s.clock += 2; if (s.clock >= 6) advanceTime();
+    if (!wxTable(s)[s.weather] || d.chance(.5)) rollWeather();
+    if (r.first) haptic("good");
+  }
+  function tellExplored(r){
+    const L = loc(); s.sinceCamp++; s.mp = Math.min(R.maxMp(s), s.mp + 2); s.stats.steps++; s.wxAge = (s.wxAge || 0) + 1;
+    if (++s.clock >= 6) advanceTime(); else if (s.wxAge >= 6 && d.chance(.15)) rollWeather();
+    questProgress("explore");
+    if (r.type === "foe") return startCombat(r.key);
+    if (r.type === "ask") return tellAsk();
+    if (r.type === "item") { say("loot", `${d.pick(L.finds)} вы находите ${IREF(r.id)}.`); if (!R.addItem(s, r.id)) say("warn", "Но сумка полна. Придётся что-то выбросить."); else snd("loot"); return haptic("good"); }
+    if (r.type === "coins") { s.gold += r.n; s.stats.gold += r.n; say("loot", `В пыли блестят монеты: ${N("+" + r.n, "gold")} золота.`); return snd("gold"); }
+    if (r.type === "spotted") return say("lore", "Камень под ногой качнулся. Вы вовремя убираете ногу и обходите яму: осторожный шаг себя оправдал.");
+    if (r.type === "trap") { say("hurt", `Вы оступаетесь на камнях и сдираете колено. ${N("−" + r.n)} здоровья.`); hurtPlayer(r.n); if (s.hp <= 0) die(); return; }
+    say("lore", d.pick(L.lore));
+  }
+  function tellNews(){
+    if (!P.news(s)) return;
+    say("title", "Путь дальше найден!", {icon:"torch", mood:"good"}); say("lore", loc().way);
+    if (!s.place.open) say("warn", "Но двор перед воротами закрыт на засов. Его можно снять самому или договориться с хозяином.");
+    snd("level"); haptic("good"); tellLearned(X.practice(s, "way"));
+  }
+  function tellAsk(){ const q = s.ask && ASKS[s.ask.id]; if (!q) return; say("title", q.title, {icon:"chat"}); say("lore", q.text); }
+  const ANSWERS = {
+    "welcome.take":"Фонарь тёплый даже через перчатку. Смотритель возвращается к углям: «Ступай. Если сил не останется, огонь приведёт обратно».",
+    "tracks.hunt":"Вы идёте против ветра и видите зверя раньше, чем он вас. Первый удар за вами.", "tracks.around":"Вы даёте большой крюк. За спиной кто-то тихо воет, но не приближается.",
+    "shepherd.ravine":"В овраге горит костёр. У костра сидит человек, а рядом привязана чёрная овца.", "shepherd.talk":"Мальчишка показывает кнутом, где ручей, где волчья тропа, а где лучше не спать. Вы запоминаете.",
+    "villager.rat":"В амбаре темно и пахнет прелым зерном.", "villager.later":"«Ну, гляди, — вздыхает старик. — Надумаешь, постучи». Дверь закрывается.",
+    "cart.pass":"Возница машет рукой вам вслед. Потом ругается, уже на лошадь.", "singer.nod":"Вы киваете и проходите мимо. Мелодия ещё долго идёт рядом.",
+  };
+  ANSWERS["welcome2.take"] = ANSWERS["welcome.take"];
+  const RUMORS = ["Хозяин вытирает кружку: «На дороге опять видели дезертиров. Идут молча, глядят в землю».", "Старик у очага бормочет, что на десятом рубеже очаг загорается сам, стоит подойти с угольком.", "Девушка с лютней поёт про деревню, где каждый вечер запирают ворота, а зачем, уже не помнят.", "Караванщик клянётся, что один странник нашёл путь с первого шага, а другой искал его три дня.", "Кто-то за дальним столом говорит: вперёд дорогу не покажет никто. Назад — любой огонь."];
+  const CAMP_LINES = ["Вы собираете хворост и высекаете искру. Огонь занимается не сразу, но занимается.", "Вы натягиваете плащ между двух веток и разводите маленький костёр.", "Котелок, кусок чёрствого хлеба и огонь. Больше и не надо."];
+  const REFLECT = ["Вы смотрите в огонь и пытаетесь вспомнить, откуда вышли. Помните только дорогу.", "Меч лежит рядом. Кем вы были до того, как взяли его в руки?", "Искры уходят в небо и гаснут. Вы считаете их, пока не сбиваетесь.", "Где-то ухает сова. Вы понимаете, что впервые за долгое время никуда не спешите.", "Вы чините ремень сумки и думаете о тех, кто шёл этой тропой до вас.", "В огне трещит сырая ветка. Вы ловите себя на том, что улыбаетесь."];
+
+  /* --- sleep: every hour has its own saved moment, so it goes on with the game closed --- */
+  function sleepHour(){
+    const at = s.restAt || "inn", k = REST_HEAL[at];
+    if (++s.clock >= 6) advanceTime(null, true);
+    s.restHours = (s.restHours || 0) + 1;
+    s.hp = Math.min(R.maxHp(s), s.hp + Math.ceil(R.maxHp(s) * k)); s.mp = Math.min(R.maxMp(s), s.mp + Math.ceil(R.maxMp(s) * k));
+    /* by the fire in the wild something may come to the light */
+    if (at === "camp" && d.chance(s.time === 3 ? .05 : .03)) {
+      s.sleeping = 0; s.restHours = 0; say("warn", "Сквозь сон вы слышите хруст ветки. Кто-то вышел к вашему огню!");
+      return startCombat(d.pick(loc().enemies), 0, {surprise:!X.has(s, "sleeper")});
+    }
+    if (--s.sleeping <= 0) restWake(false);
+  }
+  function restWake(early){
+    const at = s.restAt || "inn", hrs = s.restHours || 0, r = REST_AT.find(x => x.h === s.restTo), n = hrs % 100, word = n > 10 && n < 20 ? "часов" : n % 10 === 1 ? "час" : n % 10 > 1 && n % 10 < 5 ? "часа" : "часов";
+    s.sleeping = 0; s.restHours = 0;
+    if (early) say("lore", hrs ? `Вы встаёте раньше, чем собирались, проспав ${hrs} ${word}.` : "Сон так и не пришёл. Вы садитесь у огня.");
+    else { say("title", r ? r.wake : "Утро", {icon:r ? r.icon : "sun", mood:"good"}); say("lore", r ? r.line : "Вы просыпаетесь."); }
+    if (at === "inn" && hrs >= 6) { s.restUntil = now + 30 * 60000; say("heal", `Вы выспались на настоящей кровати. Ещё 30 минут вы получаете ${N("+5%", "deal")} опыта.`); }
+    if (hrs) say("heal", s.hp >= R.maxHp(s) && s.mp >= R.maxMp(s) ? "Здоровье и мана полностью восстановлены." : `Отдых вернул силы: ${s.hp}/${R.maxHp(s)} здоровья, ${s.mp}/${R.maxMp(s)} маны.`);
+    if (at !== "camp") refreshOffers(); else if (hrs >= 6) tellLearned(X.practice(s, "night"));
+    snd("heal");
+  }
+
+  /* --- gear --- */
+  /* another grip brings its own first technique */
+  function tellGrip(was){ const k = X.kit(s), id = X.firstOf(s); if (k !== was && id) say("lore", `${KITS[k]}: первым приёмом становится «${TECH[id].name}».`); }
+  const canDress = () => !s.sleeping && s.mode !== "combat" && s.mode !== "dead";
+  /* a thing is named by its place and its kind: if the bag has changed meanwhile, the command is refused */
+  const inBag = c => Number.isInteger(c.i) && s.inv[c.i] && s.inv[c.i].id === c.id ? s.inv[c.i] : null;
+
+  /* --- settings travel with the hero but change nothing in the game --- */
+  const PREFS = {haptics:"boolean", sound:"boolean", music:"boolean", fullscreen:"boolean"};
+  function setPrefs(v){
+    if (!v || typeof v !== "object") return false;
+    for (const k in PREFS) if (typeof v[k] === PREFS[k]) s[k] = v[k];
+    const part = x => typeof x === "number" && x >= 0 && x <= 1;
+    if (part(v.vol)) s.vol = v.vol; if (v.heroStyle === "pixel" || v.heroStyle === "smooth") s.heroStyle = v.heroStyle;
+    if (v.mix && typeof v.mix === "object") s.mix = Object.fromEntries(Object.entries(v.mix).filter(([k, x]) => /^\w{1,16}$/.test(k) && part(x)).slice(0, 24));
+    if (v.look && typeof v.look === "object") s.look = Object.fromEntries(["hood", "cloak"].filter(k => /^#[0-9a-f]{6}$/i.test(v.look[k])).map(k => [k, v.look[k]]));
+    return true;
+  }
+  const PREF_KEYS = [...Object.keys(PREFS), "vol", "heroStyle", "mix", "look"];
+
+  function intro(){
+    refreshOffers(); say("sys", loc().name); say("title", `Добро пожаловать, ${esc(s.name)}`, {icon:"moon"}); say("lore", loc().enter); say("wx", WEATHER[s.weather].start); tellAsk();
+    if (opts.bots) say("chat", "Новенький? Бери зелья у торговца, на дороге шастают дезертиры.", {who:"Морвен"});
+  }
+
+  /* --- everything the player can do. A command that returns false changes nothing --- */
+  const DO = {
+    tick:() => true,
+    attack:() => fight("attack"), guard:() => fight("guard"), flee:() => fight("flee"),
+    tech:c => own(TECH, c.id) && fight("tech:" + c.id),
+    use(c){
+      const it = own(ITEMS, c.id) && ITEMS[c.id]; if (!it || !it.use || !R.count(s, c.id) || s.mode === "dead" || s.sleeping) return false;
+      if (it.use === "learn") {
+        if (s.spells.includes(it.spell)) { say("lore", `Вы уже знаете «${SPELLS[it.spell].name}». Свиток бесполезен.`); return true; }
+        R.takeItem(s, c.id); s.spells.push(it.spell); snd("ice"); say("magic", `Руны вспыхивают и гаснут. Вы выучили заклинание «${SPELLS[it.spell].name}». Поставить его на боевое место можно у огня, в «Подготовке».`); haptic("good"); return true;
+      }
+      if (s.mode === "combat") return fight("drink:" + c.id);
+      tellDrink(c.id, R.drink(s, c.id).n); return true;
+    },
+    camp(){
+      if (!P.free(s) || !s.place) return false;
+      const early = s.sinceCamp < 3, h = early ? 0 : Math.round(R.maxHp(s) * .15);
+      s.mode = "camp"; s.reflected = false; if (!early) { s.sinceCamp = 0; s.slept = false; } s.stats.camps++; snd("camp"); s.hp = Math.min(R.maxHp(s), s.hp + h);
+      say("title", "Привал", {icon:"fire"}); say("lore", d.pick(CAMP_LINES));
+      if (h) say("heal", `Тепло огня возвращает силы: ${N("+" + h, "heal")} здоровья.`); else say("lore", "Угли от прошлого костра ещё тёплые. Отдых будет коротким.");
+      return true;
+    },
+    breakcamp(){ if (s.mode !== "camp" || s.sleeping) return false; s.mode = "explore"; say("lore", "Вы затаптываете угли и закидываете сумку на плечо."); return true; },
+    reflect(){
+      if (s.mode !== "camp" || s.sleeping || s.reflected) return false;
+      const m = Math.min(8, R.maxMp(s) - s.mp), thought = d.pick(REFLECT); s.reflected = true; s.mp += m; say("lore", thought);
+      if (!s.thoughts.includes(thought)) s.thoughts.push(thought); if (m) say("magic", `Мысли проясняются: ${N("+" + m, "mana")} маны.`); return true;
+    },
+    rest(c){
+      const where = restWhere(s), hrs = hoursUntil(s, c.h); if (!where || !idle(s) || !REST_AT.some(r => r.h === c.h) || hrs >= 24) return false;
+      if (where === "inn") {
+        const price = innPrice(hrs); if (s.gold < price) return false; s.gold -= price; snd("gold");
+        say("lore", `Хозяин берёт ${N(price, "gold")} золота и ведёт вас наверх по скрипучей лестнице. Вы засыпаете раньше, чем гаснет свеча.`);
+      } else say("lore", "Вы подбрасываете в огонь сучьев, заворачиваетесь в плащ и засыпаете под треск углей.");
+      Object.assign(s, {sleeping:hrs, restTo:c.h, restAt:where, restHours:0, sleepNext:now + SLEEP_FIRST}); snd("sleep"); return true;
+    },
+    wake(){ if (!s.sleeping) return false; restWake(true); return true; },
+    tavern(){
+      if (!inTown(s)) return false; s.inn = true; snd("door"); say("title", "Трактир «Кочерга»", {icon:"moon"});
+      say("lore", "Пахнет пивом, мокрой шерстью и луковой похлёбкой. В очаге трещат поленья, у огня дремлет собака. Хозяин кивает вам из-за стойки." + (winter(s) ? " В углу стоит ёлка в огоньках, над очагом висит еловый венок: здесь ждут праздника." : "")); return true;
+    },
+    rumor(){ if (!s.inn || s.sleeping) return false; say("lore", d.pick(RUMORS)); return true; },
+    leaveInn(){ if (!s.inn || s.sleeping) return false; s.inn = false; snd("door"); say("lore", "Вы толкаете тяжёлую дверь и выходите на улицу. Голоса и тепло остаются за спиной."); return true; },
+    revive(){
+      if (s.mode !== "dead") return false;
+      const lost = P.fall(s); s.mode = "explore"; s.inn = false; s.sleeping = 0; s.weather = "overcast"; s.hp = Math.round(R.maxHp(s) * .5); s.mp = Math.round(R.maxMp(s) * .5);
+      say("sys", loc().name); snd("heal"); say("heal", `Вас нашли по свету фонаря и донесли до главного огня. Рекорд и вещи при вас, а кошелёк стал легче: ${N("−" + lost, "gold")} золота.`);
+      advanceTime(0); claimQuests(); refreshOffers(); return true;
+    },
+
+    explore:() => !!P.explore(s, now),
+    bolt(){ if (!P.work(s, "bolt", now)) return false; say("lore", "Вы подходите к воротам двора и берётесь за брус."); return true; },
+    stop(){ if (!P.cancel(s)) return false; fx("endTrip"); say("lore", "Вы останавливаетесь, переводите дух и оглядываетесь."); return true; },
+    errand(){ if (!P.errandOpen(s)) return false; say("lore", "Старик молча отпирает амбар и пропускает вас вперёд."); startCombat("rat", 0, {errand:true}); return true; },
+    onward(){ const r = P.goOn(s, d); if (!r) return false; tellEnter(r); return true; },
+    go(c){
+      const to = c.n === "camp" ? {camp:true} : {n:c.n}; if (!to.camp && !Number.isInteger(c.n) || !P.setOut(s, to, now, d)) return false;
+      say("sys", "Дорога"); say("lore", to.camp ? "Вы поднимаете фонарь. Уголёк разгорается с той стороны, где главный огонь, и вы идёте на его свет." : "Вы поправляете лямку сумки и выходите. Уголёк в фонаре тихо потрескивает."); snd("whoosh"); return true;
+    },
+    answer(c){
+      const r = typeof c.opt === "string" && P.answer(s, c.opt, d); if (!r) return false;
+      const t = ANSWERS[r.id + "." + r.opt]; if (t) say("lore", t); if (s.ask) tellAsk();
+      if (r.id.startsWith("welcome") && s.lantern) { say("title", "Вы получили фонарь", {icon:"torch", mood:"good"}); say("lore", "Нажмите «Выйти в путь», чтобы отправиться на первый рубеж. Фонарь всегда под рукой: его кнопка внизу, рядом с дневником. В сумке лежит щит. Наденьте его во вкладке «Персонаж», если хотите драться осторожнее: у щита свои приёмы."); haptic("good"); }
+      if (r.coins) { s.gold += r.coins; s.stats.gold += r.coins; snd("gold"); say("loot", `Телега выходит из канавы. Возница суёт вам в ладонь монеты: ${N("+" + r.coins, "gold")} золота.`); }
+      if (r.rest) { s.hp = Math.min(R.maxHp(s), s.hp + Math.round(R.maxHp(s) * r.rest)); s.mp = Math.min(R.maxMp(s), s.mp + Math.round(R.maxMp(s) * r.rest)); say("heal", `Песня короткая, вода холодная. Сил прибавилось. ${d.pick(RUMORS)}`); }
+      if (r.xp) gainXp(r.xp); if (r.foe) startCombat(r.foe, 0, {hurt:r.hurt, errand:r.errand}); return true;
+    },
+
+    equip(c){
+      if (!canDress() || !inBag(c) || !ITEMS[c.id].slot) return false;
+      const was = X.kit(s), {id, prev, off} = R.equip(s, c.i); say("deal", `Вы надеваете ${IREF(id)}${prev ? ` вместо: ${IREF(prev)}` : ""}.`);
+      if (off) say("lore", `${off.slot === "shield" ? "Это оружие держат двумя руками" : "Со щитом такое оружие не удержать"} — ${IREF(off.id)} отправляется в сумку.`); tellGrip(was); return true;
+    },
+    unequip(c){
+      if (!canDress() || !own(s.equip, c.slot) || !s.equip[c.slot]) return false;
+      const was = X.kit(s), id = R.unequip(s, c.slot); if (id) say("deal", `Вы снимаете ${IREF(id)}.`); else say("warn", "Сумка полна — снять не получится."); tellGrip(was); return true;
+    },
+    drop(c){ const x = inBag(c); if (!x || s.mode === "combat" || s.mode === "dead") return false; s.inv.splice(c.i, 1); say("lore", `Вы оставляете ${IREF(x.id)}${x.n > 1 ? ` (${x.n} шт.)` : ""} на земле.`); return true; },
+    sell(c){
+      if (!inTown(s) || !inBag(c)) return false; const p = sellPrice(s, c.id), x = s.inv[c.i]; if (--x.n <= 0) s.inv.splice(c.i, 1); s.gold += p; snd("gold");
+      say("loot", `Вы продаёте ${IREF(c.id)} за ${N(p, "gold")} золота.`); tellLearned(X.practice(s, "sale")); return true;
+    },
+    buy(c){
+      if (!inTown(s) || !own(SHOP, c.id) || s.gold < SHOP[c.id]) return false; if (!R.addItem(s, c.id)) { say("warn", "Сумка полна."); return true; }
+      s.gold -= SHOP[c.id]; snd("gold"); say("loot", `Вы покупаете ${IREF(c.id)} за ${N(SHOP[c.id], "gold")} золота.`); haptic("good"); return true;
+    },
+    store(c){ if (!inTown(s) || !inBag(c) || !P.store(s, c.i)) return false; snd("loot"); return true; },
+    fetch(c){ if (!inTown(s) || !Number.isInteger(c.i) || !s.chest[c.i] || s.chest[c.i].id !== c.id || !P.fetch(s, c.i)) return false; snd("loot"); return true; },
+    forge(c){ if (!inTown(s) || !own(ITEMS, c.id) || !Object.values(s.equip).includes(c.id) && !R.count(s, c.id) || !R.forge(s, c.id)) return false; snd("block"); say("loot", `Кузнец возвращает вам ${IREF(c.id)}: теперь +${R.forged(s, c.id)}.`); haptic("good"); return true; },
+    takeQuest(c){ const i = s.offers.findIndex(q => q.id === c.id); if (!inTown(s) || i < 0 || s.quests.length >= 3) return false; const q = s.offers.splice(i, 1)[0]; s.quests.push(q); say("lore", `Вы срываете с доски листок: «${q.title}».`); return true; },
+    dropQuest(c){ const q = s.quests.find(x => x.id === c.id); if (!q) return false; s.quests = s.quests.filter(x => x !== q); say("lore", `Вы вычёркиваете из дневника задание «${q.title}».`); return true; },
+
+    lesson(c){ if (!inTown(s) || !own(X.SKILLS, c.id) || !X.buyLesson(s, c.id)) return false; snd("gold"); tellLearned([c.id]); return true; },
+    first:c => byFire(s) && own(TECH, c.id) && X.setFirst(s, c.id),
+    toggle:c => byFire(s) && own(s.skills, c.list) && own(X.SKILLS, c.id) && X.toggle(s, c.list, c.id),
+    keepSet(c){ if (!byFire(s) || ![0, 1, 2].includes(c.i)) return false; const had = s.sets[c.i]; s.sets[c.i] = X.snapshot(s, had ? had.name : "Комплект " + (c.i + 1)); say("lore", `Комплект «${esc(s.sets[c.i].name)}» записан.`); return true; },
+    wearSet(c){
+      if (!byFire(s) || ![0, 1, 2].includes(c.i) || !s.sets[c.i]) return false; const set = s.sets[c.i], gone = X.wear(s, set, !!loc().main);
+      if (!gone) say("warn", "Снятым вещам не хватает места в сумке."); else say("deal", `Вы готовитесь: «${esc(set.name)}».${gone.length ? ` Не нашлось: ${gone.map(id => ITEMS[id].name.toLowerCase()).join(", ")}.` : ""}`); return true;
+    },
+    nameSet(c){ const t = typeof c.name === "string" && c.name.replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202f]/g, "").trim().slice(0, 24); if (!t || ![0, 1, 2].includes(c.i) || !s.sets[c.i]) return false; s.sets[c.i].name = t; return true; },
+
+    prefs:c => setPrefs(c.v),
+    season(c){ if (s.mode === "combat" || c.v != null && !SEASONS.some(x => x.key === c.v)) return false; const was = season(s); s.seasonPick = c.v || null; seasonTurn(was); return true; },
+    restart(){ const was = s; s = opts.fresh(); init(s); s.name = was.name; s.resetAt = now; s.qid = Math.max(s.qid || 1, was.qid || 1); for (const k of PREF_KEYS) if (was[k] !== undefined) s[k] = was[k]; s.chat = was.chat || []; fx("restart"); intro(); return true; },
+    test(c){
+      if (!opts.test) return false; const t = s.test = s.test || {};
+      if (c.what === "slow") t.speed = 1; else if (c.what === "fast") t.speed = 10; else if (c.what === "find") t.find = true;
+      else if (c.what === "nine") { Object.assign(s, {ask:null, act:null, enemy:null, fight:null, inn:false, sleeping:0, lantern:true}); P.leave(s, "back"); s.record = 9; fx("endTrip"); tellEnter(P.enter(s, 9, d)); } else return false;
+      return true;
+    },
+  };
+
+  /* what has come due by "now": a finished walk, an hour of sleep, an answer the enemy still owes */
+  function settle(){
+    let did = false;
+    for (let i = 0; i < 40; i++) {
+      if (s.mode === "combat" && s.owes) { foeAnswer(); return true; }
+      if (s.restUntil && s.restUntil <= now) { s.restUntil = 0; say("lore", "Бодрость после ночи в трактире проходит."); did = true; }
+      if (s.sleeping) { if (!s.sleepNext || s.sleepNext > now + SLEEP_AHEAD) { s.sleepNext = now + SLEEP_FIRST; did = true; } if (s.sleepNext > now) return did; s.sleepNext += SLEEP_HOUR; sleepHour(); did = true; if (s.mode === "combat") return true; continue; }
+      const a = s.act; if (!a) return did;
+      if (a.start > now + 1000) { if (a.end) a.end -= a.start - now; a.start = now; did = true; } /* the clock was set back */
+      const r = P.settle(s, now, d); if (!r) return did;
+      tellStep(r); return true;
+    }
+    return did;
+  }
+  /* is there anything for settle() to do? The screen asks this several times a second and sends a "tick" when there is */
+  function due(h, at){
+    const a = h.act;
+    if (h.mode === "combat" && h.owes || h.restUntil && h.restUntil <= at) return true;
+    if (h.sleeping) return !h.sleepNext || h.sleepNext <= at || h.sleepNext > at + SLEEP_AHEAD;
+    if (!a) return false;
+    if (P.onHold(h)) return P.free({...h, act:null});
+    if (a.start > at + 1000) return true;
+    return a.kind === "road" ? a.done + at - a.start >= (a.meets[0] ? a.meets[0].at : a.dur) : at >= a.end;
+  }
+  /* carries out one command. "hero" is changed in place: hand over a copy to keep the old one */
+  function act(hero, cmd, at, dice){
+    s = hero; now = at; d = dice; out = []; init(s); for (const x of s.inv) delete x.fresh;
+    const held = P.onHold(s), did = settle(), fn = cmd && own(DO, cmd.k) ? DO[cmd.k] : null, ok = !!fn && fn(cmd) !== false;
+    finish(); return end(ok && cmd.k !== "tick", did || held && !P.onHold(s));
+  }
+  function finish(){
+    tellNews(); if (P.onHold(s)) P.walkOn(s, now);
+    for (const a of ACH) if (s.ach[a.id] == null && a.test(s)) { s.ach[a.id] = s.stats.days; say("title", `Запись в дневнике: ${a.name}`, {icon:"scroll", mood:"good"}); }
+    s.hp = Math.min(s.hp, R.maxHp(s)); s.mp = Math.min(s.mp, R.maxMp(s)); s.log = s.log.slice(-60); s.chat = s.chat.slice(-60);
+  }
+  function end(ok, did){ const r = {ok, changed:ok || did, state:s, cues:out}; s = out = null; return r; }
+  /* opening the game: a greeting for a new hero or for one from the earlier version, then whatever has come due */
+  function open(hero, at, dice){
+    s = hero; now = at; d = dice; out = []; init(s);
+    const f = s.from;
+    if (f && !f.told) {
+      f.told = true; say("sys", loc().name); say("title", `С возвращением, ${esc(s.name)}`, {icon:"fire", mood:"good"});
+      say("lore", s.loc === "camp" ? "Главный лагерь на месте, огонь горит. Всё ваше при вас. Когда будете готовы, нажмите «Выйти в путь»." : "Всё ваше при вас, можно идти дальше."); claimQuests(); if (!s.offers.length) refreshOffers();
+    } else if (!s.log.length) intro();
+    settle(); finish(); return end(true, true);
+  }
+  return {act, open, due, init, loc, gameHour, season, winter, daysLeft, wxTable, SEASONS, SHOP, sellPrice, REST_AT, REST_HEAL, hoursUntil, innPrice, restWhere, inTown, byFire, ACH, PREF_KEYS, COMMANDS:Object.keys(DO)};
+}
+if (typeof module === "object") module.exports = {makeWorld};
