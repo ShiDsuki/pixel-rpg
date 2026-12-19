@@ -113,6 +113,7 @@ function paintBg(){
   const S = makePainter(ctx, W, H, 17 + (L.main ? 0 : spot * 37 + L.key.length * 101));
   sideBuild(S);
   try { dither(ctx, W, H, 22); } catch {}
+  if (scene === "side") sideGround(S);
   WXFX.anchors = S.anchors;
   if (bgKey) anim(c, "fade");
   bgKey = key; SKY.dirty = true;

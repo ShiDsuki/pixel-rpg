@@ -37,7 +37,9 @@ const H16_DEAD = Array(9).fill("................").concat([
 ".oooooooooooooo."]);
 const H16 = (() => { const f = (l, dy = 0) => H16_BODY.slice(dy).concat(H16_LEGS[l]); return {idle:f("stand"), walk:[f("strideA"), f("pass", 1), f("strideB"), f("pass", 1)], sit:H16_SIT, dead:H16_DEAD}; })();
 const sideOn = () => true;
-const SIDE = {layers:null, clouds:[], birds:[], v:0, t:0, nextBird:0};
+const SIDE = {layers:null, clouds:[], birds:[], v:0, t:0, nextBird:0, street:null, ground:null, gone:0, goneAt:null};
+/* how fast everything passes while the hero walks, art pixels a second: the nearer, the faster. The road is the measure */
+const PACE = {tower:4, land:10, mid:14, street:19, near:21, road:25, verge:30, fg:31, front:43};
 /* props per location: [kind, colour]; mid = behind the road, near = road edge, fg = bottom strip in front */
 const SIDE_SET = {
   town:{road:"#6e6458", mid:[], near:[], fg:[["tuft", "#5e6a2e"], ["tuft", "#4e5a2a"]]},
@@ -164,6 +166,19 @@ function sideWeapon(x, hx, hy, pose, t){
   else { P(gold, 13, 9); P(gold, 14, 10); for (let i = 1; i <= L; i++) P(i === L ? hi : steel, 13 + i, 10 - i); }
 }
 /* static backdrop for each location, seen from the side */
+function sideCanvas(w, h, paint){ const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); paint(x); dither(x, w, h, 22); return c; }
+/* the ground under way: the painted strip is cut into pieces and laid out anew, three screens long, with ruts and
+   pebbles on top; the road and the verge below it move each at its own pace */
+function sideGround(S){
+  const {W, H, ctx} = S, gy = SIDE.gy, r = rng(977 + W), set = sideSet(loc().key), top = gy - 3, w = W * 3, P = 16;
+  const strip = (y, h, paint) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
+    for (let i = 0; i < w; i += P) x.drawImage(ctx.canvas, (r() * ((W - P) / 4 | 0) | 0) * 4, y, P, h, i, 0, P, h); paint(x); return {img:c, y}; };
+  const dot = (x, c, k, px, py, n) => { x.fillStyle = S.c(c, 0, k); x.fillRect(px | 0, py, n, 1); };
+  SIDE.ground = [
+    {sp:PACE.road, ...strip(top, 6, x => { for (let i = 0; i < w; i += 5 + r() * 9) { const k = r(); dot(x, set.road, k < .5 ? .62 : 1.38, i, 2 + (r() * 3 | 0), 2 + r() * 3 | 0); if (k > .85) dot(x, set.road, .55, i, 4, 2); } })},
+    {sp:PACE.verge, ...strip(gy + 3, H - gy - 3, () => {})},
+  ];
+}
 function sideBackdrop(S, hor, gy){
   const {ctx, W, H, r} = S, key = loc().key, set = sideSet(key), wint = winter();
   if (key === "town") {
@@ -172,22 +187,24 @@ function sideBackdrop(S, hor, gy){
     pFill(S, ridgeF(S, hor + 9, 3, 8), S.c(wint ? "#c2c8d6" : "#56683e", .5));
     const late = S.P.key === "dusk" || S.P.key === "night", lit = "rgba(250,200,110,.95)";
     /* church tower behind the roofs */
-    { const cx = Math.round(W * .66), top = gy - 38;
+    SIDE.street = {smoke:[], candles:[]};
+    SIDE.street.tower = sideCanvas(13, gy, ctx => { const cx = 6, top = gy - 38;
       ctx.fillStyle = S.c("#6e665c", .35); ctx.fillRect(cx - 4, top, 9, gy - top);
       ctx.fillStyle = S.c("#3f3a38", .35); ctx.beginPath(); ctx.moveTo(cx - 5, top + .5); ctx.lineTo(cx + .5, top - 12); ctx.lineTo(cx + 6, top + .5); ctx.fill();
       ctx.fillRect(cx, top - 16, 1, 4); ctx.fillRect(cx - 1, top - 15, 3, 1);
-      ctx.fillStyle = late ? lit : S.c("#2a2420", .35); ctx.fillRect(cx, top + 5, 1, 2); }
+      ctx.fillStyle = late ? lit : S.c("#2a2420", .35); ctx.fillRect(cx, top + 5, 1, 2); });
     if (wint) { ctx.fillStyle = S.c("#d4d8e4"); ctx.fillRect(0, gy - 3, W, H); ctx.fillStyle = S.c("#e8eaf2"); ctx.fillRect(0, gy + 2, W, H); }
     else pGrass(S, gy - 3, "#4e5a2a", "#7a8a3a");
     /* a row of houses facing the road; the tavern stands right of the wanderer */
-    let x = -3, i = 0;
-    while (x < W) {
+    const HW = 330, street = SIDE.street; street.img = sideCanvas(HW, H, ctx => {
+    let x = 3, i = 0;
+    while (x < HW - 36) {
       const tav = i === 2, w = tav ? 26 : 13 + (r() * 8 | 0), h = tav ? 20 : 11 + (r() * 6 | 0), base = gy - 2, top = base - h;
       ctx.fillStyle = S.c(tav ? "#7a6450" : pk(S, ["#86705a", "#7a6a5a", "#8a7a62", "#6e6052"])); ctx.fillRect(x, top, w, h + 1);
       ctx.fillStyle = S.c("#4a3a2e"); for (let k = 0; k < w; k += 4) ctx.fillRect(x + k, top, 1, h);
       ctx.fillStyle = S.c(pk(S, ["#7a3e2a", "#5a4a3e", "#6a3424"]), 0, .9); ctx.beginPath(); ctx.moveTo(x - 2, top + 1); ctx.lineTo(x + w / 2, top - (tav ? 11 : 8)); ctx.lineTo(x + w + 2, top + 1); ctx.fill();
       if (wint) { ctx.fillStyle = S.c("#e4e8f2"); ctx.beginPath(); ctx.moveTo(x - 1, top - .5); ctx.lineTo(x + w / 2, top - (tav ? 11 : 8)); ctx.lineTo(x + w + 1, top - .5); ctx.fill(); ctx.fillStyle = S.c("#b8c0d0"); ctx.fillRect(x - 1, top - 1, w + 2, 1); }
-      const cx = x + Math.round(w * .72); ctx.fillStyle = S.c("#4a3a2e"); ctx.fillRect(cx, top - 8, 2, 5); S.anchors.smoke.push([cx + 1, top - 8]);
+      const cx = x + Math.round(w * .72); ctx.fillStyle = S.c("#4a3a2e"); ctx.fillRect(cx, top - 8, 2, 5); street.smoke.push([cx + 1, top - 8]);
       ctx.fillStyle = S.c("#3a2618"); const dx = x + (tav ? 10 : 2 + (r() * (w - 6) | 0)); ctx.fillRect(dx, base - 5, 3, 5);
       ctx.fillStyle = late || tav ? lit : S.c("#2a2420");
       for (let k = x + 2; k < x + w - 2; k += 5) if (k + 2 < dx || k > dx + 3) ctx.fillRect(k, top + 3, 2, 2);
@@ -195,8 +212,10 @@ function sideBackdrop(S, hor, gy){
         ctx.fillStyle = S.c("#6a4a30"); ctx.fillRect(x + w + 1, top + 7, 5, 4); ctx.fillStyle = "#e0b050"; ctx.fillRect(x + w + 3, top + 8, 1, 2); }
       x += w + 3 + (r() * 5 | 0) + (tav ? 4 : 0); i++;
     }
-    /* street lamp by the road */
-    { const lx = Math.round(W * .08); ctx.fillStyle = S.c("#2a2420"); ctx.fillRect(lx, gy - 15, 1, 14); ctx.fillRect(lx, gy - 15, 3, 1); ctx.fillStyle = "#ffd890"; ctx.fillRect(lx + 2, gy - 14, 1, 2); S.anchors.candles.push([lx + 2, gy - 13]); }
+    street.w = x + 2;
+    /* street lamps by the road */
+    for (const lx of [Math.round(W * .08) + 6, Math.round(W * 1.45)]) { ctx.fillStyle = S.c("#2a2420"); ctx.fillRect(lx, gy - 15, 1, 14); ctx.fillRect(lx, gy - 15, 3, 1); ctx.fillStyle = "#ffd890"; ctx.fillRect(lx + 2, gy - 14, 1, 2); street.candles.push([lx + 2, gy - 13]); }
+    });
   } else if (STUB_SET[key]) {
     const T = STUB_SET[key], snow = wint && !T.roof, rect = (c, y, h, depth = 0) => { ctx.fillStyle = S.c(c, depth); ctx.fillRect(0, Math.round(y), W, Math.ceil(h)); };
     if (T.roof) { rect(T.back, 0, H); rect(T.far, H * .16, gy - H * .16); } else { rect(T.far, hor - 4, gy - hor, .5); rect(T.back, hor + 6, gy - hor, .2); }
@@ -324,6 +343,8 @@ const sideY = y => (H => ((SIDE.gy || H * .9) - (78 - y) * .91) / H * 100)(SIDE.
 function sideBuild(S){
   const {W, H, r} = S, set = sideSet(loc().key);
   SIDE.inn = !!state.inn && !!loc().town;
+  SIDE.street = SIDE.ground = null;
+  const spot = loc().key + (state.place ? state.place.id : 0); if (SIDE.goneAt !== spot) { SIDE.goneAt = spot; SIDE.gone = 0; } /* a new hour repaints the scene, the hero stays where he was */
   const gy = H - (SIDE.inn ? BELOW_INN : BELOW), hor = Math.round(gy * .64), ar = $("#arena");
   ar.style.setProperty("--ground", ((H - gy - 1) / H * 100).toFixed(2) + "%"); ar.style.setProperty("--art", (100 / H).toFixed(4) + "%"); SIDE.H = H;
   if (SIDE.inn) {
@@ -338,7 +359,7 @@ function sideBuild(S){
   const variants = list => list.flatMap(p => [sideProp(S, p), sideProp(S, p)]);
   const layer = (list, base, sp, gap) => ({imgs:variants(list), base, sp, gap, items:[]});
   SIDE.gy = gy; SIDE.hor = hor; SIDE.S = S; SIDE.hero = sideHero(S);
-  SIDE.layers = [layer(set.mid, gy - 2, 6, [8, 40]), layer(set.near, gy - 1, 12, [12, 38]), layer(set.fg, gy + 6, 19, [7, 26]), layer(frontSet(set), H + 1, 31, [12, 40])];
+  SIDE.layers = [layer(set.mid, gy - 2, PACE.mid, [8, 40]), layer(set.near, gy - 1, PACE.near, [12, 38]), layer(set.fg, gy + 6, PACE.fg, [7, 26]), layer(frontSet(set), H + 1, PACE.front, [12, 40])];
   for (const L of SIDE.layers) { if (!L.imgs.length) continue; let x = -r() * 20; while (x < W + 40) { const img = pk(S, L.imgs); L.items.push({img, x}); x += img.width + L.gap[0] + r() * (L.gap[1] - L.gap[0]); } }
   SIDE.clouds = [];
   SIDE.skyOn = !P.inside(state);

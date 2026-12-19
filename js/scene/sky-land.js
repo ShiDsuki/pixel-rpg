@@ -54,7 +54,7 @@ function skyFrame(dt, walkV, W, H){
     SKY.land = SKY.land || {};
     land.layers.forEach(([u, par], i) => {
       const img = landLayer(u, lit, tw); if (!img) return;
-      const id = SKY.key + "|" + i, o = SKY.land[id] = ((SKY.land[id] ?? Math.random() * 1152) + 31 * par * walkV * step) % 1152;
+      const id = SKY.key + "|" + i, o = SKY.land[id] = ((SKY.land[id] ?? Math.random() * 1152) + PACE.land * CW / W * par * walkV * step) % 1152;
       for (let tx = -o * k, j = 0; tx < CW; tx += tw, j++) {
         if (j % 2) { x.save(); x.translate(Math.round(tx) + tw, ly); x.scale(-1, 1); x.drawImage(img, 0, 0); x.restore(); }
         else x.drawImage(img, Math.round(tx), ly);
@@ -92,6 +92,16 @@ function sideFrame(now){
   SIDE.v += ((walking ? 1 : 0) - SIDE.v) * Math.min(1, dt * 5);
   skyFrame(k, SIDE.v, W, H);
   x.clearRect(0, 0, W, H);
+  /* the ground, the street and the tower behind it */
+  SIDE.gone += SIDE.v * k;
+  const roll = (img, y, sp, w = img.width) => { const o = Math.round(SIDE.gone * sp) % w; for (let X = -o; X < W; X += w) x.drawImage(img, X, y); };
+  if (SIDE.ground) for (const g of SIDE.ground) roll(g.img, g.y, g.sp);
+  if (SIDE.street) {
+    const T = SIDE.street, at = list => list.flatMap(([ax, ay]) => { let X = (ax - 6 - Math.round(SIDE.gone * PACE.street)) % T.w; if (X < -8) X += T.w; return X < W ? [[X, ay]] : []; });
+    let tx = (Math.round(W * .66) - 6 - Math.round(SIDE.gone * PACE.tower)) % (W * 2); if (tx < -13) tx += W * 2; x.drawImage(T.tower, tx, 0);
+    const o = (6 + Math.round(SIDE.gone * PACE.street)) % T.w; for (let X = -o; X < W; X += T.w) x.drawImage(T.img, 0, 0, T.w, H, X, 0, T.w, H);
+    WXFX.anchors.smoke = at(T.smoke); WXFX.anchors.candles = at(T.candles);
+  }
   for (const cl of SIDE.clouds) {
     cl.x -= (cl.v + SIDE.v * 1.5) * k;
     if (cl.x < -cl.img.width) { cl.x = W + R() * 20; cl.y = 4 + R() * SIDE.hor * .55; }

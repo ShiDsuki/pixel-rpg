@@ -88,7 +88,7 @@ function wxFrame(now){
     WXFX.puffs.push({x:sx, y:sy, life:3}); WXFX.lastPuff = now;
   }
   WXFX.puffs = WXFX.puffs.filter(p => (p.life -= dt) > 0 && A.smoke.length);
-  for (const p of WXFX.puffs) { p.y -= 3 * dt; p.x += 2.5 * dt; const s = p.life > 2 ? 1 : 2; px(p.x, p.y, `rgba(170,165,160,${p.life / 6})`, s, s); }
+  for (const p of WXFX.puffs) { p.y -= 3 * dt; p.x += (2.5 - (SIDE.street ? SIDE.v * PACE.street : 0)) * dt; const s = p.life > 2 ? 1 : 2; px(p.x, p.y, `rgba(170,165,160,${p.life / 6})`, s, s); }
   for (const [x, y] of A.candles) { glow(x, y, 7 * fl, "255,190,90", .4); px(x, y, "#ffd890"); }
   if (inn && state.sleeping) { ctx.fillStyle = "rgba(6,5,10,.62)"; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 3; i++) { const t = (T * .4 + i / 3) % 1, zx = W * .62 + t * 10 + Math.sin(T * 2 + i) * 2, zy = H * .32 - t * 16, a = Math.sin(t * Math.PI);
