@@ -13,11 +13,16 @@ function logStick(){
   }
 }
 logStick();
+for (const id of ["#log", "#chatLog"]) {
+  const open = ev => { const a = ev.target.closest("[data-skill]"); if (!a) return false; ev.preventDefault(); snd("click"); showSkill(a.dataset.skill); return true; };
+  $(id).addEventListener("click", open); $(id).addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") open(ev); });
+}
 const UI = {unread:{events:0, chat:0}};
+const refs = (html, chat) => skillRefs(html, X.SKILLS, chat);
 function msgHTML(m){
-  if (m.t === "title") return `<div class="msg title ${m.mood || ""}">${icon(m.icon || "swords")}<span>${m.h}</span></div>`;
-  if (m.t === "chat") return `<div class="msg chat${m.me ? " me" : ""}"><span class="who">${esc(m.who)}:</span> ${esc(m.h)}</div>`;
-  return `<div class="msg ${m.t}">${m.h}</div>`;
+  if (m.t === "title") return `<div class="msg title ${m.mood || ""}">${icon(m.icon || "swords")}<span>${refs(m.h)}</span></div>`;
+  if (m.t === "chat") return `<div class="msg chat${m.me ? " me" : ""}"><span class="who">${esc(m.who)}:</span> ${refs(esc(m.h), true)}</div>`;
+  return `<div class="msg ${m.t}">${refs(m.h)}</div>`;
 }
 function appendMsg(m){
   const tab = m.t === "chat" ? "chat" : "events", log = $(tab === "chat" ? "#chatLog" : "#log");

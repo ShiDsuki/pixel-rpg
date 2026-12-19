@@ -57,6 +57,24 @@ function prepContent(tab){
 }
 function showPrep(tab){ openHero(tab || "tech"); }
 
+/* the window of one skill, opened by its name in the log, in the chat or in another description. Looking takes no turn */
+const skillKind = id => { const t = X.SKILLS[id]; return t.spell ? "Заклинание" : PASS[id] ? "Навык в бою" : CALM[id] ? "Навык в дороге" : t.kit ? `Приём · ${KITS[t.kit].toLowerCase()}` : "Приём · общий"; };
+const dot = t => t.replace(/\.?$/, ".");
+function showSkill(id){
+  const s = state, t = X.SKILLS[id]; if (!t) return;
+  const known = X.knows(s, id), cd = (BALANCE.tech[id] || {}).cd, on = X.prepared(s).includes(id) || s.skills.pass.includes(id) || s.skills.calm.includes(id);
+  const lack = known && TECH[id] ? X.lacks(s, id) : "", fight = s.mode === "combat" && X.prepared(s).includes(id) ? X.block(s, id) || (X.hint(s, id) || [])[0] : "";
+  const facts = [t.spell && `${SPELLS[id].cost} маны`, cd && `Отдых ${cd} х.`, known ? on ? "Подготовлено" : "Изучено" : "Не изучено"].filter(Boolean);
+  openSheet(sheetHead(t.icon, skillKind(id), t.name) + `<p>${skillRefs(t.desc, X.SKILLS)}</p><p class="note">${facts.join(" · ")}</p>${lack ? `<p class="note">${dot(lack)}</p>` : ""}${fight ? `<p class="note">Сейчас: ${dot(fight.charAt(0).toLowerCase() + fight.slice(1))}</p>` : ""}${known ? "" : `<p class="note">${learnNote(id)}</p>`}`,
+    [{label:"Вставить в чат", icon:"scroll", fn:() => { closeSheet(); skillToChat(id); return true; }}],
+    ev => { const a = ev.target.closest("[data-skill]"); if (!a) return false; showSkill(a.dataset.skill); return true; });
+}
+/* only puts the name into the line; the player sends it himself */
+function skillToChat(id){
+  const inp = $("#sayInput"), add = `«${X.SKILLS[id].name}»`, was = inp.value.trim(), now = was ? was + " " + add : add;
+  setLogTab("chat"); if (!(inp.maxLength > 0 && now.length > inp.maxLength)) inp.value = now + (inp.maxLength > 0 && now.length >= inp.maxLength ? "" : " "); inp.focus();
+}
+
 /* --- the smith --- */
 function showSmith(){
   const s = state, max = R.forgeMax(s), ids = [...new Set([...Object.values(s.equip).filter(Boolean), ...s.inv.map(x => x.id)])].filter(id => R.forgeKind(id));

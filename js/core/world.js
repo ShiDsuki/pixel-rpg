@@ -13,7 +13,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
 
   /* --- telling --- */
   const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
-  const N = (v, k = "hurt") => `<b class="n n-${k}">${v}</b>`, IREF = id => `<span class="item-ref">${ITEMS[id].name}</span>`, g = (e, m, f) => e.f ? f : m;
+  const N = (v, k = "hurt") => `<b class="n n-${k}">${v}</b>`, IREF = id => `<span class="item-ref">${ITEMS[id].name}</span>`, SREF = (id, txt) => `<span data-skill="${id}">${txt || X.SKILLS[id].name}</span>`, /* a press on it opens the description */ g = (e, m, f) => e.f ? f : m;
   const fx = (...a) => { out.push(a); }, snd = k => fx("snd", k), haptic = k => fx("haptic", k), pop = (...a) => fx("pop", ...a);
   function say(t, h, extra){ const m = {t, h, ...(extra || {})}; (t === "chat" ? s.chat : s.log).push(m); fx("say", m); }
   const SHOWN = ["hp", "mp", "gold", "mode", "enemy", "fight", "defending", "inv", "loc", "place", "act", "ask", "haven", "sleeping", "restHours", "night", "time", "clock", "weather"];
@@ -103,7 +103,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     }
   }
   function tellLearned(ids){
-    for (const id of ids) { const t = X.SKILLS[id]; say("title", `Вы освоили: ${t.name}`, {icon:t.icon, mood:"good"}); say("lore", `${t.desc} Выбрать можно у огня, в «Подготовке».`); snd("level"); haptic("good"); }
+    for (const id of ids) { const t = X.SKILLS[id]; say("title", `Вы освоили: ${SREF(id)}`, {icon:t.icon, mood:"good"}); say("lore", `${t.desc} Выбрать можно у огня, в «Подготовке».`); snd("level"); haptic("good"); }
   }
   const ACH = [
     {id:"step", icon:"torch", name:"Первый шаг", desc:"Осмотреться за пределами лагеря", pts:5, test:h => h.stats.steps >= 1},
@@ -174,8 +174,8 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   const tellFalter = e => say("warn", `${e.name} ${g(e, "дрогнул", "дрогнула")}, но продолжает атаку!`);
   const BLOW = {sword:"Вы рубите мечом", dagger:"Вы бьёте кинжалом", axe:"Вы обрушиваете секиру", great:"Вы бьёте двуручным мечом с плеча", bow:"Стрела находит цель"};
   const TECH_BLOW = {
-    feint:"Вы показываете удар с одной стороны и бьёте с другой", rim:"Вы бьёте кромкой щита", halfsword:"Короткий точный удар в сочленение", slash:"Кинжал чертит по ноге врага",
-    rend:"Вы режете с оттягом", gap:"Короткий укол", aim:"Вы задерживаете дыхание и спускаете тетиву", legshot:"Стрела бьёт в ногу", counter:"И тут же отвечаете",
+    feint:`${SREF("feint")}: вы показываете удар с одной стороны и бьёте с другой`, rim:`Вы бьёте ${SREF("rim", "кромкой щита")}`, halfsword:`${SREF("halfsword")}: короткий точный удар в сочленение`, slash:`${SREF("slash")}: кинжал чертит по ноге врага`,
+    rend:`${SREF("rend")}: вы режете с оттягом`, gap:`${SREF("gap")}: короткий укол`, aim:`${SREF("aim")}: вы задерживаете дыхание и спускаете тетиву`, legshot:`${SREF("legshot")} находит цель`, counter:"И тут же отвечаете",
   };
   function tellStrike(v, e){
     const lead = TECH_BLOW[v.tech] || (v.bow && v.far ? "Вы стреляете издали" : BLOW[s.equip.weapon && ITEMS[s.equip.weapon].vis] || "Вы бьёте кулаком");
@@ -184,9 +184,9 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   }
   function tellSpell(v, e){
     const note = v.mod > 1 ? " Погода усиливает чары." : v.mod < 1 ? " Погода гасит часть силы." : ""; fx("cast", v.id); snd(v.id);
-    if (v.id === "heal") { pop("hero", "+" + v.heal, "heal"); say("heal", `Тёплый свет окутывает раны. ${N("+" + v.heal, "heal")} здоровья.${note}`); return haptic("good"); }
-    if (v.id === "fire") { say("magic", `Огненная стрела срывается с пальцев. ${e.name} получает ${N(v.dmg, "deal")} урона.${note}`); showFoeHurt(v.dmg, false, 400); }
-    if (v.id === "ice") { say("magic", `Иней бежит по земле: ${e.name} получает ${N(v.dmg, "deal")} урона${v.held ? ` и ${v.held === "rush" ? "замирает посреди рывка" : "не может подойти"}` : ""}.${note}`); showFoeHurt(v.dmg, false, 440); }
+    if (v.id === "heal") { pop("hero", "+" + v.heal, "heal"); say("heal", `${SREF("heal")}: тёплый свет окутывает раны. ${N("+" + v.heal, "heal")} здоровья.${note}`); return haptic("good"); }
+    if (v.id === "fire") { say("magic", `${SREF("fire")} срывается с пальцев. ${e.name} получает ${N(v.dmg, "deal")} урона.${note}`); showFoeHurt(v.dmg, false, 400); }
+    if (v.id === "ice") { say("magic", `${SREF("ice")}: иней бежит по земле. ${e.name} получает ${N(v.dmg, "deal")} урона${v.held ? ` и ${v.held === "rush" ? "замирает посреди рывка" : "не может подойти"}` : ""}.${note}`); showFoeHurt(v.dmg, false, 440); }
     haptic("hit"); if (v.falters) tellFalter(e);
   }
   function tellDrink(id, n){
@@ -201,15 +201,15 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       pop("hero", "Промах", "deal", true); snd("whoosh");
     },
     raise:v => { snd("guard"); say("deal", v.shield ? "Вы поднимаете щит и ждёте удара." : "Вы закрываетесь и ждёте удара."); },
-    bulwark:() => { snd("guard"); say("deal", "Вы уходите за щит целиком."); },
-    deflectReady:() => { snd("guard"); say("deal", "Вы выставляете клинок и ловите движение врага."); },
-    windup:() => { snd("guard"); say("deal", "Вы заносите оружие. Следующий удар будет сокрушительным."); },
+    bulwark:() => { snd("guard"); say("deal", `${SREF("bulwark")}: вы уходите за щит целиком.`); },
+    deflectReady:() => { snd("guard"); say("deal", `${SREF("deflect")}: вы выставляете клинок и ловите движение врага.`); },
+    windup:() => { snd("guard"); say("deal", `${SREF("windup")}: вы заносите оружие. Следующий удар будет сокрушительным.`); },
     wound:() => say("deal", "Рана кровоточит."),
     stop:(v, e) => say("deal", {heavy:`Замах сорван! ${e.name} теряет ход.`, rush:`Рывок остановлен! ${e.name} теряет ход.`, aim:`Прицел сбит! ${e.name} теряет ход.`, close:v.met ? `${e.name} натыкается на щит и теряет ход.` : `${e.name} не может подойти.`}[v.plan]),
     ready:v => say("deal", `«${PASS[v.id].name}»: ${v.id === "riposte" ? "ответный" : "следующий"} удар сильнее на ${Math.round((v.k - 1) * 100)}%.`),
-    back:() => { snd("whoosh"); say("deal", "Вы отскакиваете назад."); },
-    bandage:v => { fx("glow"); snd("heal"); pop("hero", "+" + v.n, "heal"); say("heal", `Вы стягиваете рану бинтом: ${N("+" + v.n, "heal")} здоровья.`); },
-    marked:() => say("wx", "Вы замираете и слушаете. Шаги, дыхание, хруст ветки. Теперь ясно, где враг."),
+    back:() => { snd("whoosh"); say("deal", `${SREF("stepback")}: вы разрываете расстояние.`); },
+    bandage:v => { fx("glow"); snd("heal"); pop("hero", "+" + v.n, "heal"); say("heal", `${SREF("bandage")}: вы стягиваете рану бинтом. ${N("+" + v.n, "heal")} здоровья.`); },
+    marked:() => say("wx", `${SREF("listen")}: вы замираете. Шаги, дыхание, хруст ветки. Теперь ясно, где враг.`),
     drink:v => tellDrink(v.id, v.n),
     caught:() => say("warn", "Сбежать не вышло!"),
     fled:v => { snd("whoosh"); say("lore", `Вы скрываетесь${{fog:" в тумане", blizzard:" в метели"}[s.weather] || s.time === 3 && " в темноте" || ""}. ${v.name} теряет вас из виду.`); },
@@ -223,9 +223,9 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     parry:(v, e) => { say("deal", `${e.name} ${v.verb}, но клинок отводит удар в сторону.`); pop("hero", "Отвод", "deal", true); snd("block"); },
     block:(v, e) => { say("deal", `${e.name} ${v.verb}, но щит принимает удар целиком!`); pop("hero", "Блок", "deal", true); haptic("hit"); snd("block"); },
     guard:(v, e) => { snd("block"); say("hurt", `${v.shield ? "Щит" : "Защита"} смягчает удар: ${e.name} ${v.verb} — ${N(v.dmg)} урона.${v.soft ? " Рана сбила врагу рывок." : ""}`); showHurt(v.dmg); },
-    hit:(v, e) => { say("hurt", `${v.through ? "Отвод не удержал. " : ""}${{heavy:"Тяжёлый удар! ", rush:"Рывок! ", shot:"Выстрел! "}[v.plan] || ""}${e.name} ${v.verb} — ${N(v.dmg)} урона!${v.soft ? " Рана сбила врагу рывок." : ""}`); showHurt(v.dmg); },
+    hit:(v, e) => { say("hurt", `${v.through ? SREF("deflect") + " не удержал. " : ""}${{heavy:"Тяжёлый удар! ", rush:"Рывок! ", shot:"Выстрел! "}[v.plan] || ""}${e.name} ${v.verb} — ${N(v.dmg)} урона!${v.soft ? " Рана сбила врагу рывок." : ""}`); showHurt(v.dmg); },
     windupLost:() => say("warn", "Удар сбил ваш замах."),
-    grit:v => { fx("glow"); pop("hero", "+" + v.n, "heal"); say("heal", `Второе дыхание! ${N("+" + v.n, "heal")} здоровья.`); },
+    grit:v => { fx("glow"); pop("hero", "+" + v.n, "heal"); say("heal", `${SREF("grit")}! ${N("+" + v.n, "heal")} здоровья.`); },
     bleed:(v, e) => { say("deal", `${e.name} теряет кровь: ${N(v.dmg, "deal")} урона.`); pop("foe", String(v.dmg), "deal", true, 250); },
     open:v => { say("deal", `Рана раскрывается на бегу: ${N(v.dmg, "deal")} урона!`); showFoeHurt(v.dmg, true, 150); },
   };

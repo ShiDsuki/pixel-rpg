@@ -290,3 +290,4 @@ summary:before{content:"＋"}details[open] summary:before{content:"−"}.reset{m
 .intent em i{font-style:normal}
 .busy .btn[data-act="take"]{pointer-events:auto}
 .nap-warn{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:8px 10px;border:1px solid var(--gold);background:#211913}.nap-warn p{flex:1 1 200px;margin:0;color:#ffdda2}
+.skill-ref{color:var(--gold);font-weight:650;cursor:pointer;padding:7px 2px;margin:0 -2px;text-decoration:underline dotted 1px;text-underline-offset:3px;-webkit-tap-highlight-color:transparent;border-radius:3px}.skill-ref:active{background:#4a3820}.skill-ref:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}.msg.title .skill-ref{font-weight:inherit}
