@@ -24,7 +24,7 @@ const BALANCE = {
   guard:{block:.2, shield:.35, left:.5, afterHeavy:1.25}, /* share of a blow that passes; a heavy one taken on guard opens the enemy */
   armour:{base:16, perFrontier:1},
   forge:{start:1, every:4, base:25, pow:1.5},   /* one more improvement for every 4 frontiers of the record */
-  practice:{range:10},
+  practice:{range:10, wins:2} /* wins = victories with a weapon before its second technique can be bought */,
   fight:{
     style:{hit:.5, heavy:.2, rush:.15, guard:.15}, /* how often an enemy does what; its own "style" overrides */
     blow:{hit:1.25, heavy:2.5, rush:1.7, shot:2.2}, open:1.5 /* a blow at an enemy who has opened */, foeGuard:.5, gust:.5,
@@ -34,7 +34,7 @@ const BALANCE = {
   tech:{ /* cd = turns of rest after use */
     deflect:{cd:2, k:.9}, feint:{cd:1, good:2, bad:.6}, rim:{cd:2, k:.6}, bulwark:{cd:2, left:.12, next:1.6}, halfsword:{cd:1, k:1.15}, windup:{cd:3, k:2.7},
     slash:{cd:4, k:.7, bleed:.25, open:4}, gap:{cd:1, good:1.9, bad:1}, aim:{cd:2, k:2}, legshot:{cd:2, k:.6}, stepback:{cd:4}, bandage:{heal:.18}, rend:{cd:4, k:.6, bleed:.28}, listen:{cd:2},
-    fire:{cd:2, low:10, high:15, perLevel:1.3}, ice:{cd:3, low:5, high:8, perLevel:.6}, heal:{cd:2, low:20, high:28, perLevel:2},
+    fire:{cd:2, low:6, high:10, perLevel:1.2}, ice:{cd:3, low:5, high:8, perLevel:.6}, heal:{cd:2, low:20, high:28, perLevel:2},
   },
   pass:{sturdy:.7, press:1.4, riposte:1.3, scent:1.2, eye:1.15, shadow:.1, gritBelow:.33, grit:.15},
   calm:{careful:.6, guide:.06, haggle:1.2},

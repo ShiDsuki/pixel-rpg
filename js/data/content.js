@@ -34,7 +34,7 @@ const ITEMS = {
 const SPELLS = {
   fire:{name:"Огненная стрела", icon:"flame", cost:8, combat:true, desc:"урон огнём, игнорирует броню"},
   heal:{name:"Исцеление", icon:"heal", cost:10, combat:false, desc:"восстанавливает здоровье"},
-  ice:{name:"Ледяные оковы", icon:"snow", cost:12, combat:true, desc:"урон и враг пропускает ход"},
+  ice:{name:"Ледяные оковы", icon:"snow", cost:12, combat:true, desc:"урон и остановка врага издали"},
 };
 
 const ENEMIES = {
@@ -71,7 +71,7 @@ const g = (e, m, f) => e.f ? f : m;
 /* weather: rolled on entering a location, 20% chance to shift on every exploration step.
    fire/ice/heal = spell multipliers, miss = enemy miss chance, flee = escape bonus,
    chill = cold damage to both sides each round, lightning = strike chance each round,
-   mana = mana regen each round, enemyAtk / reward = enemy strength and loot multipliers, freeze = turns Ice holds */
+   mana = mana regen each round, enemyAtk / reward = enemy strength and loot multipliers */
 const WEATHER = {
   clear:{name:"Ясно", icon:"moon", desc:"Чистое небо. Никаких особых эффектов — просто хорошая погода для дороги.", start:"Тучи расходятся. Небо чистое и высокое."},
   overcast:{name:"Пасмурно", icon:"cloud", desc:"Серое небо. Никаких особых эффектов.", start:"Небо затягивает ровной серой пеленой."},
@@ -79,9 +79,9 @@ const WEATHER = {
   rain:{name:"Дождь", icon:"rain", desc:"Огонь слабее на 30%. Лёд сильнее на 20%.", start:"Начинается холодный дождь. Огню будет непросто.", fire:.7, ice:1.2},
   storm:{gust:true, name:"Гроза", icon:"bolt", desc:"Огонь слабее на 30%. Каждый ход в бою молния может ударить в вас или во врага. Порывы ветра сбивают прицел.", start:"Небо раскалывает гром. Начинается гроза.", fire:.7, ice:1.2, lightning:.2},
   snow:{name:"Снегопад", icon:"snow", desc:"Лёд сильнее на 40%. Огонь слабее на 20%.", start:"С неба падает крупный, тихий снег.", ice:1.4, fire:.8},
-  blizzard:{gust:true, name:"Метель", icon:"wind", desc:"Холод отнимает 2 здоровья у вас и врага каждый ход. Порывы ветра сбивают прицел. Враги промахиваются в 12% случаев. Ледяные оковы держат 2 хода.", start:"Поднимается метель. Ветер режет лицо, мир тонет в белом.", chill:2, miss:.12, ice:1.4, fire:.8, freeze:2},
+  blizzard:{gust:true, name:"Метель", icon:"wind", desc:"Холод отнимает 2 здоровья у вас и врага каждый ход. Порывы ветра сбивают прицел. Враги промахиваются в 12% случаев.", start:"Поднимается метель. Ветер режет лицо, мир тонет в белом.", chill:2, miss:.12, ice:1.4, fire:.8},
   under:{name:"Под землёй", icon:"torch", desc:"Сюда не достают ни дождь, ни ветер. Погода в бою не действует.", start:""},
-  frost:{name:"Трескучий мороз", icon:"snow", desc:"Исцеление слабее на 20%. Ледяные оковы держат 2 хода.", start:"Ветер стихает, и мороз берёт своё. Воздух звенит.", heal:.8, freeze:2},
+  frost:{name:"Трескучий мороз", icon:"snow", desc:"Исцеление слабее на 20%.", start:"Ветер стихает, и мороз берёт своё. Воздух звенит.", heal:.8},
 };
 const wx = () => R.weather(state), wxKey = () => R.below(state) ? "under" : state.weather;
 const wxMul = k => wx()[k] || 1;

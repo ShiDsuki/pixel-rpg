@@ -5,19 +5,23 @@ const learnNote = id => {
   const t = X.SKILLS[id], l = t.learn; if (!l) return t.spell ? "Изучается по свитку." : "";
   return `Практика: ${l.txt.charAt(0).toLowerCase() + l.txt.slice(1)}, ${Math.min(l.n, state.skills.marks[l.mark] || 0)} из ${l.n}.`;
 };
+const WON = {sword:"мечом без щита", shield:"со щитом", great:"двуручным оружием", dagger:"кинжалом", bow:"луком"};
+/* the mentor wants to see the weapon in use first */
+const trialNote = id => { const w = X.trial(state, id); return w ? ` Наставник: победы ${WON[X.SKILLS[id].kit]}, ${w[0]} из ${w[1]}.` : ""; };
 /* the button of one skill: take it, put it away, or pay the mentor of the main camp for the lesson */
 function skillRow(id, list, o = {}){
   const s = state, t = X.SKILLS[id], l = t.learn, can = byFire(), known = X.knows(s, id), on = list === "first" ? X.firstOf(s) === id : s.skills[list].includes(id);
-  const btn = !known ? l && loc().main && can ? `<button class="btn" data-lesson="${id}"${s.gold < l.price ? " disabled" : ""}>${icon("coins")}<span>Урок · ${l.price}</span></button>` : `<span class="q-prog">не изучено</span>`
+  const btn = !known ? l && loc().main && can ? `<button class="btn" data-lesson="${id}"${X.canBuy(s, id) ? "" : " disabled"}>${icon("coins")}<span>Урок · ${l.price}</span></button>` : `<span class="q-prog">не изучено</span>`
     : on && list === "first" ? `<span class="q-prog">выбран</span>` : `<button class="btn${on ? "" : " primary"}" data-${list}="${id}"${can ? "" : " disabled"}><span>${on ? "Убрать" : "Выбрать"}</span></button>`;
   const lack = list !== "pass" && list !== "calm" && known ? X.lacks(s, id) : "";
+  const idle = list === "pass" && known ? X.idle(s, id) : "";
   const cost = t.spell ? ` ${SPELLS[id].cost} маны.` : "", cd = BALANCE.tech[id] && BALANCE.tech[id].cd ? ` Отдых ${BALANCE.tech[id].cd} х.` : "";
-  return `<div class="quest${on ? " on" : ""}"><b>${icon(t.icon)}${t.name}</b>${btn}<p>${t.desc}${cost}${cd}${lack ? ` <em>${lack}.</em>` : ""}${known ? "" : ` <em>${learnNote(id)}</em>`}</p></div>`;
+  return `<div class="quest${on ? " on" : ""}"><b>${icon(t.icon)}${t.name}</b>${btn}<p>${t.desc}${cost}${cd}${lack ? ` <em>${lack}.</em>` : ""}${idle ? ` <em class="idle">Сейчас не сработает. ${idle}.</em>` : ""}${known ? "" : ` <em>${learnNote(id)}${loc().main ? trialNote(id) : ""}</em>`}</p></div>`;
 }
 function prepTech(){
   const s = state, k = X.kit(s), slots = X.prepared(s), known = id => X.knows(s, id);
-  const common = Object.keys(TECH).filter(id => !TECH[id].kit || TECH[id].kit === k && X.firstOf(s) !== id && known(id) || s.skills.others.includes(id) && TECH[id].kit !== k);
-  return `<div class="slots3">${[0, 1, 2].map(i => { const id = slots[i]; return id ? `<div class="${X.lacks(s, id) ? "off" : ""}">${icon(TECH[id].icon)}${TECH[id].name}${X.lacks(s, id) ? `<small>${X.lacks(s, id)}</small>` : ""}</div>` : `<div class="off">${icon("star")}Пусто</div>`; }).join("")}</div>`
+  const common = Object.keys(TECH).filter(id => !TECH[id].kit || TECH[id].kit === k && X.firstOf(s) !== id && known(id) || TECH[id].kit !== k && (s.skills.others.includes(id) || known(id) && !X.lacks(s, id)));
+  return `<div class="slots3">${[0, 1, 2].map(i => { const id = slots[i]; return id ? `<div class="${X.lacks(s, id) ? "off" : ""}">${icon(TECH[id].icon)}${TECH[id].name}${X.lacks(s, id) ? `<small>${X.lacks(s, id)}</small>` : ""}</div>` : `<div class="off">${icon("star")}Пусто${i && s.skills.others[i - 1] ? `<small>«${TECH[s.skills.others[i - 1]].name}» уже на первом месте</small>` : ""}</div>`; }).join("")}</div>`
     + `<h4>Первое место · ${KITS[k].toLowerCase()}</h4>` + (Object.keys(TECH).filter(id => TECH[id].kit === k).map(id => skillRow(id, "first")).join("") || `<p class="note">Возьмите в руки оружие: у каждого свои приёмы.</p>`)
     + `<h4>Ещё два места</h4>` + common.sort((a, b) => known(b) - known(a)).map(id => skillRow(id, "others")).join("");
 }
@@ -82,5 +86,5 @@ function pageSkills(){
   const t = X.SKILLS[id], need = TECH[id] && TECH[id].need;
   return [left, `<div class="jd"><h3>${t.name}</h3><div class="st${known(id) ? " ok" : ""}">${known(id) ? "Изучено" : "Ещё не изучено"} · ${kind(id)}</div>${jOrn()}<p>${t.desc}</p>
     ${need ? `<p class="where">${icon("sword")}${[need.shield && "нужен щит", need.cls && need.cls.map(c => ({sword:"меч", great:"двуручное оружие", dagger:"кинжал", bow:"лук"})[c]).join(", "), need.free && "свободная рука"].filter(Boolean).join(" · ")}</p>` : ""}
-    ${known(id) ? "" : `<p>${learnNote(id)}${t.learn ? ` Или урок у наставника в главном лагере: ${t.learn.price} золота.` : ""}</p>${t.learn ? `<p><small>Отметка даётся один раз за бой и только с врагом не слабее, чем на ${BALANCE.practice.range} рубежей ниже вашего рекорда.</small></p>` : ""}`}</div>`];
+    ${known(id) ? "" : `<p>${learnNote(id)}${t.learn ? ` Или урок у наставника в главном лагере: ${t.learn.price} золота.${trialNote(id)}` : ""}</p>${t.learn ? `<p><small>Отметка даётся один раз за бой и только с врагом не слабее, чем на ${BALANCE.practice.range} рубежей ниже вашего рекорда.</small></p>` : ""}`}</div>`];
 }

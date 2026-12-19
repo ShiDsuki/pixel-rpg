@@ -55,14 +55,15 @@ function makeRules({ITEMS, ENEMIES, WEATHER, B}){
     if (--s.inv[i].n <= 0) s.inv.splice(i, 1);
     return true;
   }
-  /* returns {id, prev, off}: what was put on, what it replaced, and what else had to go to the bag */
+  /* returns {id, prev, off}: what was put on, what it replaced, and what else had to go to the bag; null = the bag cannot hold what comes off, nothing changed */
   function equip(s, i){
     const {id} = s.inv[i], it = ITEMS[id], prev = s.equip[it.slot];
+    /* a bow needs both hands: the shield goes to the bag, and a shield puts the bow away */
+    const slot = it.two && s.equip.shield ? "shield" : it.slot === "shield" && s.equip.weapon && ITEMS[s.equip.weapon].two ? "weapon" : null;
+    const after = s.inv.length - 1 + (prev ? 1 : 0) + (slot ? 1 : 0); if (after > B.bag && after > s.inv.length) return null;
     s.inv.splice(i, 1);
     s.equip[it.slot] = id;
     if (prev) s.inv.splice(i, 0, {id:prev, n:1});
-    /* a bow needs both hands: the shield goes to the bag, and a shield puts the bow away */
-    const slot = it.two && s.equip.shield ? "shield" : it.slot === "shield" && s.equip.weapon && ITEMS[s.equip.weapon].two ? "weapon" : null;
     let off = null;
     if (slot) { off = {slot, id:s.equip[slot]}; delete s.equip[slot]; s.inv.push({id:off.id, n:1}); }
     return {id, prev, off};
