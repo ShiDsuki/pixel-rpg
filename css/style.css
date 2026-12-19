@@ -55,7 +55,7 @@ button{font:inherit;color:inherit}
 [hidden]{display:none!important}
 /* top area: scene (fighters over location) or character sheet */
 /* --full = the scene with all the ground under the road; only that ground is cut away: 78% of it is above the road, 8 art pixels (of 112 across) stay below */
-.top{--full:clamp(230px,38vh,330px);position:relative;flex:none;height:calc(var(--full)*.78 + min(100vw,480px)*.0714 + 1px)}
+.top{--full:clamp(230px,42vh,330px);position:relative;flex:none;height:calc(var(--full)*.78 + min(100vw,480px)*.0714 + 1px)}
 .app.sheeting .top{height:var(--full)}
 .sheet-view{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
 .sheet-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:5px;min-height:100%}
@@ -599,7 +599,7 @@ body::after{display:none}
 @media (max-height:720px){
   .app{gap:6px;padding-block:6px 8px}
   .status{padding-bottom:4px}.emblem{width:40px;height:40px}
-  .top{--full:clamp(172px,30vh,250px)}
+  .top{--full:clamp(172px,36vh,262px)}
   .stage{min-height:84px}
   .btn{min-height:38px}.chip{min-height:32px}.trip{min-height:38px}.dock-btn{height:38px;gap:2px}.dock-btn .ic{width:16px;height:16px}
   .divider{margin:-3px 0}
@@ -657,3 +657,16 @@ body::after{display:none}
 @media (max-width:420px){.btn.timed .ic{display:none}}
 /* many buttons at once: the scene gives way, the dock stays on the screen */
 .top{flex-shrink:1;min-height:150px}
+/* room for the scene and the log: health and mana in one line, techniques, escape and potions in one row, no divider */
+.status{padding:0 0 5px}.emblem{width:40px;height:40px}
+.bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+.bars .xp{grid-column:1/-1;margin-left:0}
+.stat{grid-template-columns:16px minmax(0,1fr);gap:5px}.stat .ic{width:16px;height:16px}
+.stat-num{white-space:nowrap}
+.divider{display:none}
+.stage{min-height:128px}
+.fight-row{grid-column:1/-1;display:flex;gap:6px}
+.fight-row .btn{flex:1 1 0;min-width:0;min-height:44px;padding:0 3px;gap:4px;font-size:14px;letter-spacing:0;white-space:nowrap}
+.fight-row .btn .ic{width:16px;height:16px;flex:none}
+@media (max-width:440px){.fight-row .btn:nth-last-child(n+4) .ic,.fight-row .btn:nth-last-child(n+4)~.btn .ic{display:none}}
+@media (max-width:380px){.fight-row .btn{font-size:12px}}

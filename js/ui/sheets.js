@@ -124,7 +124,7 @@ function showSettings(){
      {label:"Готово", fn:() => {}}]);
   $("#hapticsToggle").addEventListener("change", e => { state.haptics = e.target.checked; save(); });
   $("#mixBtn").addEventListener("click", showMixer);
-  $("#fullToggle")?.addEventListener("change", e => { state.fullscreen = e.target.checked; save(); try { e.target.checked ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (er) {} });
+  $("#fullToggle")?.addEventListener("change", e => { state.fullscreen = e.target.checked; save(); fullPick(e.target.checked); try { e.target.checked ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (er) {} });
   $("#soundToggle").addEventListener("change", e => { state.sound = e.target.checked; sndApply(); save(); });
   $("#musicToggle").addEventListener("change", e => { state.music = e.target.checked; save(); });
   $("#seasonSel").addEventListener("change", e => { send({k:"season", v:e.target.value || null}, ok => { if (!ok) e.target.value = state.seasonPick || ""; }); });

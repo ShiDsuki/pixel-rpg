@@ -13,13 +13,23 @@ function initTelegram(){
     try { tg.onEvent && (tg.onEvent("deactivated", () => SND.ctx && SND.ctx.suspend()), tg.onEvent("activated", () => sndResume())); } catch (e) {}
     ONLINE ? netBoot() : cloudPull();
     /* a tablet gets the whole screen instead of a small window in the middle */
-    try { if (state.fullscreen !== false && tg.requestFullscreen && tg.isVersionAtLeast("8.0") && Math.min(screen.width, screen.height) >= 700) tg.requestFullscreen(); } catch (e) {}
+    try {
+      if (tg.requestFullscreen && tg.isVersionAtLeast("8.0")) {
+        const pick = fullPick(), tablet = Math.min(screen.width, screen.height) >= 700;
+        if (pick === false) { if (tg.isFullscreen) tg.exitFullscreen(); }
+        else if ((pick || tablet) && !tg.isFullscreen) tg.requestFullscreen();
+      }
+    } catch (e) {}
     try { tg.onEvent && (tg.onEvent("deactivated", () => cloudPush(true)), tg.onEvent("activated", () => CLOUD.ready && cloudOwner())); } catch (e) {}
     const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
     if (!ONLINE && u && u.first_name && state.name === "Странник") { state.name = u.first_name; commit(); }
   };
   if (ONLINE) s.onerror = () => netWait("Не загрузилась часть Telegram. Проверьте связь и попробуйте снова.", "Ещё раз", () => location.reload());
   document.head.appendChild(s);
+}
+/* the player's own choice of the full screen, kept on this device; null = as the bot opens it */
+function fullPick(v){
+  try { if (v !== undefined) localStorage.setItem("rpg-full", v ? "1" : "0"); const s = localStorage.getItem("rpg-full"); return s === null ? null : s === "1"; } catch (e) { return null; }
 }
 function haptic(kind){
   if (!state.haptics) return;

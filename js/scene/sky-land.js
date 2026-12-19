@@ -49,13 +49,14 @@ function skyFrame(dt, walkV, W, H){
   });
   const land = landFor();
   if (land && SIDE.S) {
-    const ly = Math.round(SIDE.gy / H * CH) - land.g, lit = rgb(mixc(SIDE.S.c("#ffffff").match(/\d+/g).map(Number), [255, 255, 255], .2));
+    /* trees, mountains and clouds drawn up to the picture's edge must reach the top of a tall scene: such a landscape is enlarged */
+    const gy = Math.round(SIDE.gy / H * CH), k = LAND_TALL.has(land.layers[0][0].slice(12, 14)) ? Math.max(1, gy / land.g) : 1, tw = Math.round(576 * k), ly = gy - Math.round(land.g * k), lit = rgb(mixc(SIDE.S.c("#ffffff").match(/\d+/g).map(Number), [255, 255, 255], .2));
     SKY.land = SKY.land || {};
     land.layers.forEach(([u, par], i) => {
-      const img = landLayer(u, lit); if (!img) return;
+      const img = landLayer(u, lit, tw); if (!img) return;
       const id = SKY.key + "|" + i, o = SKY.land[id] = ((SKY.land[id] ?? Math.random() * 1152) + 31 * par * walkV * step) % 1152;
-      for (let tx = -o, j = 0; tx < CW; tx += 576, j++) {
-        if (j % 2) { x.save(); x.translate(Math.round(tx) + 576, ly); x.scale(-1, 1); x.drawImage(img, 0, 0); x.restore(); }
+      for (let tx = -o * k, j = 0; tx < CW; tx += tw, j++) {
+        if (j % 2) { x.save(); x.translate(Math.round(tx) + tw, ly); x.scale(-1, 1); x.drawImage(img, 0, 0); x.restore(); }
         else x.drawImage(img, Math.round(tx), ly);
       }
     });
@@ -65,16 +66,16 @@ function skyFrame(dt, walkV, W, H){
   for (const t of skyTint()) { x.fillStyle = t; x.fillRect(0, 0, CW, CH); }
 }
 /* a landscape layer lit by the hour: multiplied by the scene light, cached per colour */
-const LAND_IMG = {}, LAND_LIT = {};
-function landLayer(u, lit){
+const LAND_IMG = {}, LAND_LIT = {}, LAND_TALL = new Set(["N2", "P4", "WF", "WB", "S6", "A3"]);
+function landLayer(u, lit, w = 576){
   let im = LAND_IMG[u]; if (!im) { im = LAND_IMG[u] = new Image(); im.src = u; }
   if (!im.complete || !im.naturalWidth) return null;
-  const k = u.length + "|" + u.slice(-40) + lit; if (LAND_LIT[k]) return LAND_LIT[k];
+  const k = u.length + "|" + u.slice(-40) + lit + w; if (LAND_LIT[k]) return LAND_LIT[k];
   if (Object.keys(LAND_LIT).length > 40) for (const q in LAND_LIT) delete LAND_LIT[q];
-  const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
-  const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+  const c = document.createElement("canvas"); c.width = w; c.height = Math.round(im.naturalHeight * w / im.naturalWidth);
+  const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, c.width, c.height);
   x.globalCompositeOperation = "multiply"; x.fillStyle = lit; x.fillRect(0, 0, c.width, c.height);
-  x.globalCompositeOperation = "destination-in"; x.drawImage(im, 0, 0);
+  x.globalCompositeOperation = "destination-in"; x.drawImage(im, 0, 0, c.width, c.height);
   return LAND_LIT[k] = c;
 }
 function sideFrame(now){

@@ -1,6 +1,18 @@
 "use strict";
 /* ================= log ================= */
 function say(t, h, extra){ const m = {t, h, ...(extra || {})}; (t === "chat" ? state.chat : state.log).push(m); appendMsg(m); }
+/* the log keeps to its last line when its height or the font changes, unless the player scrolled up */
+const STICK = {"#log":true, "#chatLog":true};
+function logStick(){
+  for (const sel in STICK) {
+    const l = $(sel), down = () => { if (STICK[sel]) l.scrollTop = l.scrollHeight; }, free = () => STICK[sel] = false;
+    l.addEventListener("touchmove", free, {passive:true}); l.addEventListener("wheel", free, {passive:true}); l.addEventListener("pointerdown", free);
+    l.addEventListener("scroll", () => { if (l.scrollHeight - l.scrollTop - l.clientHeight < 8) STICK[sel] = true; }, {passive:true});
+    if (window.ResizeObserver) new ResizeObserver(down).observe(l);
+    if (document.fonts) document.fonts.ready.then(down);
+  }
+}
+logStick();
 const UI = {unread:{events:0, chat:0}};
 function msgHTML(m){
   if (m.t === "title") return `<div class="msg title ${m.mood || ""}">${icon(m.icon || "swords")}<span>${m.h}</span></div>`;
@@ -11,6 +23,7 @@ function appendMsg(m){
   const tab = m.t === "chat" ? "chat" : "events", log = $(tab === "chat" ? "#chatLog" : "#log");
   log.insertAdjacentHTML("beforeend", msgHTML(m));
   while (log.children.length > 80) log.firstElementChild.remove();
+  STICK[tab === "chat" ? "#chatLog" : "#log"] = true;
   requestAnimationFrame(() => log.scrollTo({top: log.scrollHeight, behavior: "smooth"}));
   if ((state.logTab || "events") !== tab && !m.me) { UI.unread[tab]++; renderLtabs(); }
 }

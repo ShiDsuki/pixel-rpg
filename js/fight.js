@@ -19,9 +19,9 @@ function techHTML(id){
 function fightHTML(){
   const s = state, hp = count("hp_potion"), mp = count("mp_potion");
   if (techOpen) return intentHTML() + X.prepared(s).filter(Boolean).map(techHTML).join("") + BTN("techs", "chev", "Назад", {cls:"back"});
-  let h = intentHTML() + BTN("attack", "swords", "Атака", {cls:"primary"}) + BTN("guard", "shield", "Защита") + BTN("techs", "star", "Приёмы") + BTN("flee", "run", "Сбежать", {dis:s.enemy.boss});
+  let h = intentHTML() + BTN("attack", "swords", "Атака", {cls:"primary"}) + BTN("guard", "shield", "Защита") + `<div class="fight-row">` + BTN("techs", "star", "Приёмы") + BTN("flee", "run", "Сбежать", {dis:s.enemy.boss});
   const chips = (hp ? CHIP("use:hp_potion", "potion", "Зелье ×" + hp) : "") + (mp ? CHIP("use:mp_potion", "potion", "Мана ×" + mp) : "");
-  return h + (chips ? `<div class="chips">${chips}</div>` : "");
+  return h + chips + "</div>";
 }
 Object.assign(ACTIONS, {
   techs(){ techOpen = !techOpen; renderActions(); const l = $("#log"); l.scrollTop = l.scrollHeight; },
