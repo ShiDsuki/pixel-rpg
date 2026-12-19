@@ -54,8 +54,9 @@ button{font:inherit;color:inherit}
 
 [hidden]{display:none!important}
 /* top area: scene (fighters over location) or character sheet */
-.top{position:relative;flex:none;height:clamp(190px,30vh,270px)}
-.app.sheeting .top{height:clamp(230px,38vh,330px)}
+/* --full = the scene with all the ground under the road; only that ground is cut away: 78% of it is above the road, 8 art pixels (of 112 across) stay below */
+.top{--full:clamp(230px,38vh,330px);position:relative;flex:none;height:calc(var(--full)*.78 + min(100vw,480px)*.0714 + 1px)}
+.app.sheeting .top{height:var(--full)}
 .sheet-view{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
 .sheet-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:5px;min-height:100%}
 .sheet-grid>*{min-width:0}
@@ -598,13 +599,13 @@ body::after{display:none}
 @media (max-height:720px){
   .app{gap:6px;padding-block:6px 8px}
   .status{padding-bottom:4px}.emblem{width:40px;height:40px}
-  .top{height:clamp(172px,27vh,210px)}.app.sheeting .top{height:clamp(160px,30vh,250px)}
+  .top{--full:clamp(172px,30vh,250px)}
   .stage{min-height:84px}
   .btn{min-height:38px}.chip{min-height:32px}.trip{min-height:38px}.dock-btn{height:38px;gap:2px}.dock-btn .ic{width:16px;height:16px}
   .divider{margin:-3px 0}
 }
 /* chat tab: the scene shrinks so more messages fit */
-.app.chatting:not(.sheeting) .top{height:clamp(130px,19vh,190px)}
+.app.chatting:not(.sheeting) .top{--full:clamp(150px,22vh,220px)}
 .btn{min-height:44px}.chip{min-height:36px}.trip{min-height:44px}.actions{gap:6px}.dock-btn{height:42px}
 .page{font-size:16px}
 .pg-h{font-size:24px}.jd h3{font-size:24px}.jrow b{font-size:16px}
