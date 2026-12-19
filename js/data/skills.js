@@ -46,4 +46,11 @@ const CALM = {
   sleeper:{name:"Чуткий сон", icon:"moon", desc:"Ночной гость не ударит первым.", learn:{mark:"night", n:2, txt:"Проспать на привале шесть часов или дольше", price:100}},
   haggle:{name:"Добрый торг", icon:"coins", desc:"Торговец платит за вещи на пятую часть больше.", learn:{mark:"sale", n:10, txt:"Продать вещь торговцу", price:100}},
 };
-if (typeof module === "object") module.exports = {KITS, NOTES, TECH, PASS, CALM};
+/* how the hero defends his camp while the player is away; numbers are in balance.js (B.watch), the choice of a move in core/combat.js */
+const WATCH = {
+  attack:{name:"Агрессивный", icon:"swords", desc:"Атакует чаще. Лечится ниже 20%."},
+  careful:{name:"Осторожный", icon:"shield", desc:"Срывает опасные удары. Лечится ниже 30%."},
+  heal:{name:"Лечение", icon:"heal", desc:"Ниже 45% сначала пробует «Исцеление»."},
+  retreat:{name:"Отступление", icon:"run", desc:"Ниже 35% ищет момент для побега. Сначала пробует лечиться.", more:"До двух попыток. При побеге награды за бой нет."},
+};
+if (typeof module === "object") module.exports = {KITS, NOTES, TECH, PASS, CALM, WATCH};

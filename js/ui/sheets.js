@@ -128,19 +128,45 @@ function showShop(side="buy", scroll=0){
     });
   $("#ov .sheet").scrollTop=scroll;
 }
+/* --- how the hero defends the camp while the player is away: one line above the hours of sleep and its editor in the same window --- */
+const potionsWord = n => n ? `До ${n} ${n > 1 ? "зелий" : "зелья"} за сон` : "Без зелий";
+const potionStock = () => count(X.POTION) ? `В сумке ${count(X.POTION)}` : "В сумке нет зелий";
+/* the healing character with nothing to heal with */
+const noCure = w => w.style === "heal" && !X.healer(state, w) ? "Лечиться нечем. Герой будет защищаться." : "";
+const watchRow = () => { const w = X.watchOf(state), no = noCure(w); return `<button class="btn watch-row" data-watch>${icon(WATCH[w.style].icon)}<span><b>Самооборона · ${WATCH[w.style].name}</b><small>${potionsWord(w.potions)} · ${potionStock()}</small>${no ? `<small class="bad">${no}</small>` : ""}</span><i aria-hidden="true">›</i></button>`; };
+function showWatch(top, draft = X.watchOf(state)){
+  const back = () => showNap(top);
+  openSheet(sheetHead("shield", "При нападении во сне", "Самооборона") + `<div class="watch-list" role="radiogroup" aria-label="Характер самообороны">${Object.entries(WATCH).map(([k, w]) => `<button class="btn watch-opt" role="radio" aria-checked="${k === draft.style}" data-style="${k}">${icon(w.icon)}<span><b>${w.name}</b><small>${w.desc}</small></span></button>`).join("")}</div>
+    <h4>Зелья здоровья за сон</h4><div class="watch-potions" role="radiogroup" aria-label="Зелья здоровья за сон">${[0, 1, 2].map(n => `<button class="btn" role="radio" aria-checked="${n === draft.potions}" data-potions="${n}"><span>${n}</span></button>`).join("")}</div>
+    <p class="note watch-note"></p><p class="note">Только для самообороны. Бинты и зелья маны останутся в сумке.</p>`,
+    [{label:"Применить", cls:"primary", fn:() => { const w = X.watchOf(state); if (w.style === draft.style && w.potions === draft.potions) back(); else send({k:"watch", ...draft}, again(back)); return true; }}],
+    ev => {
+      const a = ev.target.closest("[data-style]"), b = ev.target.closest("[data-potions]"); if (!a && !b) return false;
+      if (a) draft.style = a.dataset.style; else draft.potions = +b.dataset.potions; snd("click"); mark(); return true;
+    });
+  /* only the marks change, so nothing in the window moves */
+  function mark(){
+    for (const x of $("#ov").querySelectorAll("[role=radio]")) x.setAttribute("aria-checked", String(x.dataset.style ? x.dataset.style === draft.style : +x.dataset.potions === draft.potions));
+    $("#ov .watch-note").innerHTML = `Лимит на сон — ${draft.potions} · ${count(X.POTION) ? `В сумке — ${count(X.POTION)}` : "В сумке нет зелий"}<br>${noCure(draft) || WATCH[draft.style].more || ""}`;
+  }
+  $("#ov").onDismiss = back; mark();
+}
 /* sleep by the fire in the wild: real time, the risk and who keeps guard are told beforehand */
-function showNap(){
+function showNap(top = 0){
   const s = state, full = WORLD.napFull(s), list = REST_AT.map(r => ({...r, hrs:hoursUntil(r.h)})).filter(r => r.hrs < 24).sort((a, b) => a.hrs - b.hrs), same = list.find(r => r.hrs === full);
   if (full) list.unshift({full:true, hrs:full, icon:"heal", name:"До восстановления" + (same ? " · " + low(same.name) : "")});
   const rows = list.filter(r => r !== same).map(r => {
     const n = WORLD.nap(s, r.hrs);
     return `<div class="quest"><b>${icon(r.icon)}${r.name} · ${hhmm(n.to)}</b><button class="btn${r.full ? " primary" : ""}" data-rest="${r.full ? "full" : r.h}"><span>${mins(n.ms)}</span></button><p>${n.hp}/${maxHp()} здоровья · ${n.mp}/${maxMp()} маны<br>Риск нападения ${Math.round(n.risk * 100)}%</p></div>`;
   }).join("");
-  openSheet(sheetHead("tent", `${loc().name} · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>${full ? "" : "Силы полны, можно только дождаться другого времени. "}Сон идёт и при закрытой игре. Проснуться можно в любой миг: пройденные часы засчитаны.</p><p class="note">Самооборона: осторожно, без зелий</p>${X.cls(s) === "bow" && !X.prepared(s).includes("stepback") ? `<div class="nap-warn" role="note"><p>Враги могут напасть вплотную. С луком пригодится «Отскок».</p><button class="btn" data-nap-prep>${icon("swords")}<span>Подготовка</span></button></div>` : ""}` + rows, [], ev => {
+  openSheet(sheetHead("tent", `${loc().name} · ${hhmm(gameHour())}`, "Отдых у костра") + `<p>${full ? "" : "Силы полны, можно только дождаться другого времени. "}Сон идёт и при закрытой игре. Проснуться можно в любой миг: пройденные часы засчитаны.</p>${watchRow()}${X.cls(s) === "bow" && !X.prepared(s).includes("stepback") ? `<div class="nap-warn" role="note"><p>Враги могут напасть вплотную. С луком пригодится «Отскок».</p><button class="btn" data-nap-prep>${icon("swords")}<span>Подготовка</span></button></div>` : ""}` + rows, [], ev => {
+    if (ev.target.closest("[data-watch]")) { showWatch($("#ov .sheet").scrollTop); return true; }
     if (ev.target.closest("[data-nap-prep]")) { closeSheet(); showPrep(); napBack(true); return true; }
     const b = ev.target.closest(".quest")?.querySelector("[data-rest]"); if (!b) return false;
-    closeSheet(); send(b.dataset.rest === "full" ? {k:"rest", full:true} : {k:"rest", h:+b.dataset.rest}); return true;
+    /* the sleep begins only with what is shown here; if another device has changed it, the window opens again with the new forecast */
+    closeSheet(); send({k:"rest", ...(b.dataset.rest === "full" ? {full:true} : {h:+b.dataset.rest}), sign:X.sign(s)}, ok => { if (ok && state.mode === "camp" && !state.sleeping) showNap(); }); return true;
   });
+  $("#ov .sheet").scrollTop = top;
 }
 /* rest until the start of a part of the day */
 function showRest(where){

@@ -31,7 +31,7 @@ function prepSets(){
   return `<p class="note">Комплект хранит надетые вещи, приёмы и навыки. ${main ? "Недостающее возьмётся из сумки и сундука." : "На привале вещи берутся только из сумки."}</p>` + s.sets.map((x, i) => {
     const gone = x ? X.missing(s, x, main) : [], w = x && x.equip.weapon;
     return `<div class="quest"><input class="setname" data-name="${i}" maxlength="24" aria-label="Название комплекта ${i + 1}" value="${esc(x ? x.name : "Комплект " + (i + 1))}"${x ? "" : " disabled"}><span class="setbtns">${x ? `<button class="btn primary" data-wear="${i}"${can ? "" : " disabled"}><span>Надеть</span></button>` : ""}<button class="btn" data-keep="${i}"${can ? "" : " disabled"}><span>Записать</span></button></span>
-      <p>${x ? `${w ? ITEMS[w].name : "Без оружия"}${x.equip.shield ? `, ${ITEMS[x.equip.shield].name.toLowerCase()}` : ""}. Приёмы: ${x.others.map(id => TECH[id].name.toLowerCase()).join(", ") || "нет"}.${gone.length ? ` <em>Нет под рукой: ${gone.map(id => ITEMS[id].name.toLowerCase()).join(", ")}.</em>` : ""}` : "Пусто. «Записать» сохранит то, что на вас сейчас."}</p></div>`;
+      <p>${x ? `${w ? ITEMS[w].name : "Без оружия"}${x.equip.shield ? `, ${ITEMS[x.equip.shield].name.toLowerCase()}` : ""}. Приёмы: ${x.others.map(id => TECH[id].name.toLowerCase()).join(", ") || "нет"}. Самооборона: ${(w => `${WATCH[w.style].name.toLowerCase()}, ${potionsWord(w.potions).toLowerCase()}`)(X.watchOf(x))}.${gone.length ? ` <em>Нет под рукой: ${gone.map(id => ITEMS[id].name.toLowerCase()).join(", ")}.</em>` : ""}` : "Пусто. «Записать» сохранит то, что на вас сейчас."}</p></div>`;
   }).join("");
 }
 function prepContent(tab){

@@ -40,7 +40,7 @@ function quickTech(id, tip){
 function fightHTML(){
   const s=state;
   if((WORLD.raid(s)||{}).auto) return '<div class="signal">'+intentHTML()+'<button data-act="techs" aria-label="Подсказки приёмов">?</button></div>'+
-    '<p class="self-note">Герой защищается сам: осторожно, без зелий</p>'+BTN("take","swords","Взять управление",{cls:"wide primary"});
+    '<p class="self-note">Герой защищается сам · '+(WORLD.raid(s).style ? WATCH[WORLD.raid(s).style].name+(WORLD.raid(s).potions ? " · зелий\u00a0"+(WORLD.raid(s).drunk||0)+"\u00a0из\u00a0"+WORLD.raid(s).potions : " · без зелий") : "осторожно, без зелий")+'</p>'+BTN("take","swords","Взять управление",{cls:"wide primary"});
   const potion=(id,label)=>BTN("use:"+id,"potion",label+" ×"+count(id),{dis:!count(id)});
   const ids=X.prepared(s), tip=(tipNow()||{}).id;
   return '<div class="signal">'+intentHTML()+'<button data-act="techs" aria-label="Подсказки приёмов">?</button></div>'+

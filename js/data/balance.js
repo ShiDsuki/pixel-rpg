@@ -27,6 +27,12 @@ const BALANCE = {
   /* sleep by the fire in the wild: real milliseconds of one game hour, the chance of an attack in each, and how long the
      hero waits for the player before he defends himself (answer: the first move, think: the next ones, turn: his own pace, late: nobody was there) */
   camp:{hour:30000, day:.03, night:.05, answer:15000, think:30000, turn:3000, late:5000},
+  /* how the hero defends a camp by himself: heal = below this share of health (%) he heals, keep = mana left for so many healings
+     after fire or ice, fire = may finish with it, trade = how much better than a free blow fire must be to replace it (0 = never), frost = may finish with ice */
+  watch:{
+    attack:{heal:20, keep:0, fire:true, trade:1.15, frost:true}, careful:{heal:30, keep:1, fire:true, trade:0}, heal:{heal:45, keep:2, fire:true, trade:0}, retreat:{heal:35, keep:1, fire:false, trade:0},
+    flee:{below:35, tries:2}, bold:50, idle:2, potions:2,
+  },
   practice:{range:10, wins:2} /* wins = victories with a weapon before its second technique can be bought */,
   fight:{
     style:{hit:.5, heavy:.2, rush:.15, guard:.15}, /* how often an enemy does what; its own "style" overrides */

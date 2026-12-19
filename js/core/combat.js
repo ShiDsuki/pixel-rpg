@@ -7,7 +7,7 @@
    s.fight  = {cd:{tech: turns left}, used:{}, next: multiplier of the next attack, ...}; gone with the enemy
               missed / parried / opened = what the enemy's last answer has given; good for one move of the hero, whatever it is
    s.skills = {known, first:{kit: tech}, others:[2], pass:[3], calm:[2], marks:{}} */
-function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
+function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}){
   const T = B.tech, F = B.fight;
   const SKILLS = {...TECH, ...PASS, ...CALM};
   const baseOf = kit => Object.keys(TECH).find(k => TECH[k].kit === kit && TECH[k].base) || null;
@@ -136,14 +136,19 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
   const follow = s => Math.max(T.feint.after, s.enemy.plan === "rest" && !s.enemy.frozen ? F.open : 0) / (s.enemy.plan === "rest" && !s.enemy.frozen ? F.open : 1);
   /* practice is the player's own: what the hero does by himself (fight.self) teaches nothing */
   function mark(s, k, own = !s.fight.self){ if (own) s.fight.marks[k] = 1; }
-  /* the hero's blow. k = strength, pierce = armour and raised guard do not matter, past = only the guard does not */
-  function strike(s, d, {k = 1, pierce, past, tech} = {}){
+  /* what the hero's blow is worth before the dice. k = strength, pierce = armour and raised guard do not matter, past = only the guard does not */
+  function power(s, {k = 1, pierce, past, tech} = {}){
     const e = s.enemy, f = s.fight, c = cls(s), bow = c === "bow", far = e.far, by = [];
     let m = k * (F.kit[c] || 1) * f.next * (f.windup ? T.windup.k : 1); const armour = pierce ? 0 : e.def * B.hit.armour;
-    if (bow && !far) m *= F.bowNear; if (!bow && far) { m *= !tech && firstStep(s) ? F.firstStep : F.stepIn; e.far = false; }
+    if (bow && !far) m *= F.bowNear; if (!bow && far) m *= !tech && firstStep(s) ? F.firstStep : F.stepIn;
     if (has(s, "scent") && e.bleed) { m *= B.pass.scent; by.push("scent"); } if (has(s, "eye") && bow && far) { m *= B.pass.eye; by.push("eye"); }
     const shut = e.plan === "guard" && !e.frozen && !pierce && !past; if (shut) m *= F.foeGuard; const bare = e.plan === "rest" && !e.frozen; if (bare) m *= F.open;
-    const isCrit = d.chance(R.crit(s) + (c === "dagger" ? F.daggerCrit : 0));
+    return {m, armour, by, shut, bare, bow, far};
+  }
+  const critOf = s => R.crit(s) + (cls(s) === "dagger" ? F.daggerCrit : 0);
+  function strike(s, d, o = {}){
+    const e = s.enemy, f = s.fight, c = cls(s), {m, armour, by, shut, bare, bow, far} = power(s, o), {tech} = o; if (!bow && far) e.far = false;
+    const isCrit = d.chance(critOf(s));
     const dmg = Math.max(1, Math.round((R.atk(s) * (B.hit.low + d.roll() * (B.hit.high - B.hit.low)) * m - armour) * (isCrit ? B.hero.critMul : 1)));
     const heavy = !!f.windup; f.next = 1; f.windup = false;
     if (bow && far) mark(s, "farshot");
@@ -153,6 +158,19 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
   function ready(s, ev, id){ const f = s.fight, k = B.pass[id]; if (!has(s, id) || k <= f.next) return; f.next = k; ev.push({t:"ready", id, k}); }
   function stop(s, ev){ s.enemy.stopped = true; ev.push({t:"stop", plan:s.enemy.plan, met:!s.enemy.far}); ready(s, ev, "press"); }
   function wound(s, n, k, open){ s.enemy.bleed = {n, dmg:Math.max(1, Math.round(R.atk(s) * k)), open:!!open, ...(s.fight.self ? {self:true} : {})}; }
+
+  /* how each technique strikes right now: the same for the move itself and for judging it beforehand */
+  function blowOf(s, id){
+    const e = s.enemy, f = s.fight, t = T[id], tech = id;
+    switch (id) {
+      case "feint": return {k:e.plan === "guard" && !e.frozen ? t.good : f.parried && t.after ? follow(s) : t.bad, past:true, tech};
+      case "halfsword": return {k:t.k, pierce:true, tech};
+      case "gap": { const good = f.missed || f.opened; return {k:good ? t.good : t.bad, pierce:good, tech}; }
+      case "aim": return {k:e.far && !hidden(s) && !gusty(s) ? t.k : 1, tech};
+      case "rim": case "slash": case "rend": case "legshot": return {k:t.k, tech};
+    }
+    return null;
+  }
 
   /* one move of the hero: "attack" | "guard" | "flee" | "tech:id" | "drink:item". null = not allowed, nothing changed */
   function move(s, what, d){
@@ -170,16 +188,15 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
       const t = T[id]; f.cd[id] = (t.cd || 0) + 1;
       switch (id) {
         case "deflect": f.guard = "deflect"; ev.push({t:"deflectReady"}); break;
-        case "feint": { const good = e.plan === "guard" && !e.frozen; ev.push(strike(s, d, {k:good ? t.good : f.parried && t.after ? follow(s) : t.bad, past:true, tech:id})); break; }
-        case "rim": { const good = stops(e, id); if (good) mark(s, "rim"); e.far = false; ev.push(strike(s, d, {k:t.k, tech:id})); if (good) stop(s, ev); break; } /* the two have met */
+        case "feint": case "gap": ev.push(strike(s, d, blowOf(s, id))); break;
+        case "rim": { const good = stops(e, id); if (good) mark(s, "rim"); e.far = false; ev.push(strike(s, d, blowOf(s, id))); if (good) stop(s, ev); break; } /* the two have met */
         case "bulwark": f.guard = "bulwark"; s.defending = true; ev.push({t:"bulwark"}); break;
-        case "halfsword": if (e.def >= 3 || e.plan === "guard") mark(s, "halfsword"); ev.push(strike(s, d, {k:t.k, pierce:true, tech:id})); break;
+        case "halfsword": if (e.def >= 3 || e.plan === "guard") mark(s, "halfsword"); ev.push(strike(s, d, blowOf(s, id))); break;
         case "windup": f.windup = true; ev.push({t:"windup"}); break;
-        case "slash": ev.push(strike(s, d, {k:t.k, tech:id})); wound(s, 3, t.bleed, true); ev.push({t:"wound"}); break;
-        case "rend": ev.push(strike(s, d, {k:t.k, tech:id})); wound(s, 4, t.bleed); ev.push({t:"wound"}); break;
-        case "gap": { const good = f.missed || f.opened; ev.push(strike(s, d, {k:good ? t.good : t.bad, pierce:good, tech:id})); break; }
-        case "aim": { const good = e.far && !hidden(s) && !gusty(s); if (good) mark(s, "aim"); ev.push(strike(s, d, {k:good ? t.k : 1, tech:id})); break; }
-        case "legshot": { const good = stops(e, id); ev.push(strike(s, d, {k:t.k, tech:id})); if (good) stop(s, ev); break; }
+        case "slash": ev.push(strike(s, d, blowOf(s, id))); wound(s, 3, t.bleed, true); ev.push({t:"wound"}); break;
+        case "rend": ev.push(strike(s, d, blowOf(s, id))); wound(s, 4, t.bleed); ev.push({t:"wound"}); break;
+        case "aim": { const good = e.far && !hidden(s) && !gusty(s); if (good) mark(s, "aim"); ev.push(strike(s, d, blowOf(s, id))); break; }
+        case "legshot": { const good = stops(e, id); ev.push(strike(s, d, blowOf(s, id))); if (good) stop(s, ev); break; }
         case "stepback": e.far = true; f.back = true; ev.push({t:"back"}); break;
         case "bandage": { R.takeItem(s, "bandage"); f.used.bandage = 1; const n = Math.min(R.maxHp(s) - s.hp, Math.round(R.maxHp(s) * t.heal)); s.hp += n; ev.push({t:"bandage", n}); break; }
         case "listen": f.marked = 3; ev.push({t:"marked"}); break;
@@ -282,9 +299,88 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     const well = {attack:b.fit === "attack", guard:is("guard") || is("block"), bulwark:is("guard") || is("block"), deflect:is("parry"), rim:is("stop"), legshot:is("stop"), stepback:is("miss", v => v.why === "back"), slash:b.fit === "slash" && is("open")}[id];
     if (well || b.good.includes(id)) add(id, 1); if (is("strike", v => v.heavy)) add("windup", 1);
   }
-  /* what the hero does by himself while the player is away: the careful profile. He sees only what the player would see, spends
+  /* --- the hero defends his camp by himself: four characters, one set of rules (numbers in B.watch) ---
+     He knows what the player knows: the enemy's shown intention, distances, weather and the rules; never the dice or the next plan.
+     o = {style, potions: how many may be drunk, drunk, flee: own tries to run, step: has already stepped back to run, idle: own moves in a row
+     that changed nothing}. defend() only answers with a move and changes nothing */
+  const POTION = Object.keys(ITEMS).find(id => ITEMS[id].use === "heal" && ITEMS[id].power);
+  const below = (s, n) => 100 * s.hp < n * R.maxHp(s);
+  const spellOf = (s, id, part) => { const t = T[id]; return ((part === "low" ? t.low : (t.low + t.high) / 2) + s.level * t.perLevel) * R.byWeather(s, id); };
+  /* direct damage of a move: the least it does, and the average with critical blows */
+  function harm(s, what){
+    const id = what.slice(5); if (id === "fire" || id === "ice") return {low:Math.round(spellOf(s, id, "low")), mean:spellOf(s, id)};
+    const p = power(s, what === "attack" ? {} : blowOf(s, id)), a = R.atk(s) * p.m;
+    return {low:Math.max(1, Math.round(a * B.hit.low - p.armour)), mean:Math.max(1, a - p.armour) * (1 + critOf(s) * (B.hero.critMul - 1))};
+  }
+  /* the most (or, with part = "low", the least) health this round can cost after such a move; lightning is left out: nobody can foresee it */
+  function cost(s, what, part = "high"){
+    const e = s.enemy, id = what.slice(5), chill = R.weather(s).chill || 0; if (!strikes(e) || stops(e, id)) return chill;
+    const p = e.plan === "shot" && (!e.far || cls(s) !== "bow" && (what === "attack" || blowOf(s, id))) ? "hit" : e.plan;
+    if (id === "deflect" && p === "hit" || id === "stepback" && p !== "rush") return chill;
+    let n = e.atk * F.blow[p] * B.foe[part] * R.soak(s, e.frontier);
+    if (p === "rush" && free(s) && (id === "slash" || openWound(s))) n *= T.slash.soft;
+    if (what === "guard" || id === "bulwark") n *= (id === "bulwark" ? T.bulwark.left : s.equip.shield ? B.guard.shield : B.guard.left) * (has(s, "sturdy") ? B.pass.sturdy : 1);
+    return Math.max(1, Math.round(n)) + chill;
+  }
+  const mayRun = (s, o) => o.style === "retreat" && !ENEMIES[s.enemy.key].boss && (o.flee || 0) < B.watch.flee.tries;
+  const leaving = (s, o) => mayRun(s, o) && below(s, B.watch.flee.below);
+  /* can a hero with this preparation heal himself at all */
+  const healer = (s, o) => prepared(s).includes("heal") && knows(s, "heal") && s.mp >= SPELLS.heal.cost || Math.min(o.potions || 0, B.watch.potions) > (o.drunk || 0) && R.count(s, POTION) > 0;
+  function defend(s, o = {style:"careful"}){
+    const e = s.enemy, w = B.watch[o.style], slots = prepared(s).filter(Boolean), can = id => slots.includes(id) && !block(s, id), tech = id => "tech:" + id, p = e.frozen ? "held" : e.plan;
+    const pay = id => can(id) && s.mp - SPELLS[id].cost >= w.keep * SPELLS.heal.cost, worst = cost(s, "stay");
+    const blows = ["attack", ...slots.filter(id => can(id) && blowOf(s, id)).map(tech)], best = list => list.reduce((a, b) => harm(s, b).mean > harm(s, a).mean + 1e-9 ? b : a);
+    /* 1. an enemy who is sure to fall gives no answer */
+    const ends = what => harm(s, what).low >= e.hp, end = blows.find(ends) || w.fire && pay("fire") && ends("tech:fire") && "tech:fire" || w.frost && pay("ice") && ends("tech:ice") && "tech:ice"; if (end) return end;
+    /* 2. leaving: healing that pays comes first, then a step back to prepare the way; he runs only when no blow is coming this turn */
+    if (leaving(s, o)) {
+      const stay = defend(s, {...o, flee:B.watch.flee.tries}); if (/^(tech:heal|drink:)/.test(stay)) return stay;
+      return !o.step && !e.far && /^(hit|heavy)$/.test(p) && can("stepback") ? "tech:stepback" : strikes(e) ? stay : "flee";
+    }
+    const ill = below(s, w.heal) && !mayRun(s, o), lack = R.maxHp(s) - s.hp, spell = ill && can("heal") ? Math.min(lack, Math.round(spellOf(s, "heal", "low"))) : 0;
+    const drink = ill && Math.min(o.potions || 0, B.watch.potions) > (o.drunk || 0) && R.count(s, POTION) ? Math.min(lack, ITEMS[POTION].power) : 0;
+    const stopper = ids => ids.find(id => can(id) && stops(e, id)), freeStop = stopper(["rim", "legshot"]), ice = e.far && !freeStop && pay("ice") && stops(e, "ice");
+    /* 3. the next blow may be the last one */
+    if (strikes(e) && worst >= s.hp) {
+      const none = ["deflect", "rim", "legshot", "stepback"].filter(id => can(id) && (stops(e, id) || id === "deflect" && p === "hit" || id === "stepback" && p !== "rush"));
+      if (none.length) return tech(none.sort((a, b) => dealt(s, b) - dealt(s, a))[0]); if (ice) return "tech:ice";
+      const list = [["guard", s.hp - cost(s, "guard"), 0], ...["bulwark", "slash"].filter(can).map(id => [tech(id), s.hp - cost(s, tech(id)), 0]), ...(spell ? [["tech:heal", s.hp + spell - worst, 1]] : [])].sort((a, b) => b[1] - a[1] || a[2] - b[2]);
+      return list[0][1] <= 0 && drink && s.hp + drink - worst > list[0][1] && s.hp + drink > cost(s, "stay", "low") ? "drink:" + POTION : list[0][0];
+    }
+    /* 4. healing, if it gives more than the enemy takes back */
+    if (spell > worst) return "tech:heal"; if (drink > worst) return "drink:" + POTION;
+    /* 5. the answer to the shown intention */
+    const strong = () => { const a = best(blows); return w.trade && pay("fire") && harm(s, "tech:fire").mean >= harm(s, a).mean * w.trade ? "tech:fire" : a; };
+    if ((o.idle || 0) >= B.watch.idle && worst * 2 < s.hp) return strong();
+    const way = o.style === "heal" && !healer(s, o) || o.style === "retreat" && !mayRun(s, o) ? "careful" : o.style, bold = !below(s, B.watch.bold), cover = can("bulwark") ? "tech:bulwark" : "guard";
+    const back = !e.far && can("stepback") && "tech:stepback", cut = free(s) && can("slash") && !openWound(s) && "tech:slash", stop1 = freeStop && tech(freeStop), raise = can("windup") && "tech:windup";
+    switch (p) {
+      case "hit":
+        if (way === "attack") { const a = strong(); return can("deflect") && dealt(s, "deflect") >= harm(s, a).mean ? "tech:deflect" : a; }
+        if (way === "retreat") return back || can("deflect") && "tech:deflect" || strong();
+        return can("deflect") && "tech:deflect" || (way === "heal" || /^(bow|dagger)$/.test(cls(s))) && back || strong();
+      case "heavy":
+        if (way === "attack") return stop1 || (bold ? strong() : back || cover);
+        return (way === "retreat" ? back || stop1 : stop1 || back) || cover;
+      case "rush":
+        if (way === "attack") return stop1 || cut || ice && "tech:ice" || (bold ? strong() : cover);
+        if (way === "retreat" && can("legshot")) return "tech:legshot";
+        return stop1 || ice && "tech:ice" || cut || cover;
+      case "shot": return way === "attack" && bold ? strong() : cover;
+      case "guard": { const a = strong(), past = blows.filter(b => /feint|halfsword/.test(b) || /gap/.test(b) && blowOf(s, "gap").pierce); return a === "tech:fire" ? a : past.length ? best(past) : raise || a; }
+      case "aim": case "close":
+        if (way !== "attack" && (p === "aim" || way !== "retreat") && stop1) return stop1; if (way === "retreat" && can("legshot") && stops(e, "legshot")) return "tech:legshot";
+        if (way === "heal" && p === "close" && cls(s) === "bow" && ice) return "tech:ice";
+        return p === "close" && raise || strong();
+      case "held": return raise || strong();
+    }
+    return strong();
+  }
+  /* damage of a defensive technique: a parry strikes back */
+  const dealt = (s, id) => id === "deflect" ? harm(s, "attack").mean * T.deflect.k : blowOf(s, id) ? harm(s, "tech:" + id).mean : 0;
+  /* the guard of the first version, for a sleep begun before the choice existed. He sees only what the player would see, spends
      no supplies, answers a dangerous intention with whatever can stop or soften it and strikes when it is quiet */
-  function defend(s){
+  function defendOld(s){
     const e = s.enemy, can = id => prepared(s).includes(id) && !block(s, id), suits = id => can(id) && !!(hint(s, id) || [])[1], first = ids => ids.find(suits), tech = id => "tech:" + id;
     if (!e.frozen) {
       if (/^(heavy|rush|shot)$/.test(e.plan)) { const id = first(["rim", "legshot", "ice", "bulwark", "stepback"]); return id ? tech(id) : "guard"; }
@@ -303,7 +399,11 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
   }
 
   /* --- saved sets: gear and preparation together --- */
-  const snapshot = (s, name) => ({name, equip:{...s.equip}, first:{...s.skills.first}, others:[...s.skills.others], pass:[...s.skills.pass], calm:[...s.skills.calm]});
+  /* the chosen character and how many potions he may drink in one sleep; nothing chosen = careful, none */
+  const watchOf = h => { const w = h && h.watch || {}; return {style:Object.prototype.hasOwnProperty.call(WATCH, w.style) ? w.style : "careful", potions:[0, 1, 2].includes(w.potions) ? w.potions : 0}; };
+  /* what the player saw when he chose the sleep: if it has changed meanwhile, he is asked again */
+  const sign = s => JSON.stringify([Object.entries(s.equip).filter(x => x[1]).sort(), chosen(s, kit(s)), s.skills.others, s.skills.pass, s.skills.calm, watchOf(s)]);
+  const snapshot = (s, name) => ({name, watch:watchOf(s), equip:{...s.equip}, first:{...s.skills.first}, others:[...s.skills.others], pass:[...s.skills.pass], calm:[...s.skills.calm]});
   const at = (list, id) => list.findIndex(x => x.id === id);
   /* what is not at hand; the chest counts only in the main camp */
   const missing = (s, set, chest) => Object.entries(set.equip).filter(([k, id]) => id && s.equip[k] !== id && at(s.inv, id) < 0 && !(chest && at(s.chest, id) >= 0)).map(([, id]) => id);
@@ -323,6 +423,6 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, B}){
     Object.assign(s.skills, {first:{...set.first}, others:ok(set.others), pass:ok(set.pass), calm:ok(set.calm)});
     return gone;
   }
-  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, lesson, before, taught, block, hint, move, reply, defend, finish, snapshot, missing, wear};
+  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, lesson, before, taught, block, hint, move, reply, defend, defendOld, leaving, healer, harm, cost, POTION, finish, watchOf, sign, snapshot, missing, wear};
 }
 if (typeof module === "object") module.exports = {makeCombat};
