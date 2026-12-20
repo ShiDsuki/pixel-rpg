@@ -41,6 +41,15 @@ function quickTech(id, tip){
 let pouchAt = "";
 const roundKey = () => state.stats.kills + ":" + state.fight.round + ":" + state.places;
 ACTIONS.pouch = () => { pouchAt = pouchAt === roundKey() ? "" : roundKey(); snd("click"); renderActions(); };
+function quickScroll(id){
+  const it=ITEMS[id], p=X.scrollPower(state,id), why=X.scrollBlock(state,id), heal=it.spell==="heal";
+  return '<button class="quick" data-act="use:'+id+'"'+(why?' disabled':'')+'><b>'+it.short+' ×'+R.atHand(state,id)+'</b><small>'+(why||(it.spell==="ice"?"Враг теряет ход":(heal?"+":"")+p.low+"–"+p.high+(heal?" здоровья":" урона")))+'</small></button>';
+}
+/* only what lies in the pouch is shown; empty places just fill the row */
+function pouchRow(s){
+  const a=[...R.pouch(s).slice(1).filter(Boolean).map(quickPotion),...R.belt(s).filter(Boolean).map(quickScroll)];
+  while(a.length<3)a.push('<button class="quick" disabled>Пусто</button>'); return a.join("");
+}
 function quickPotion(id){
   if (!id) return '<button class="quick" disabled>Пусто</button>';
   const n=R.atHand(state,id), it=ITEMS[id];
@@ -54,7 +63,7 @@ function fightHTML(){
   const ids=X.prepared(s), tip=(tipNow()||{}).id;
   return '<div class="signal">'+intentHTML()+'<button data-act="techs" aria-label="Подсказки умений">?</button></div>'+
     BTN("attack","swords","Атака",{cls:tip==="attack"?"primary teach":tip?"":"primary"})+BTN("guard","shield","Защита",{cls:tip==="guard"?"teach":""})+
-    '<div class="quickbar">'+(open ? belt.slice(1).map(quickPotion) : [0,1,2].map(i=>quickTech(ids[i],tip))).join("")+'</div>'+
+    '<div class="quickbar">'+(open ? pouchRow(s) : [0,1,2].map(i=>quickTech(ids[i],tip)).join(""))+'</div>'+
     '<div class="fight-row">'+(first ? BTN("use:"+first,"potion",(ITEMS[first].short||ITEMS[first].name)+" ×"+R.atHand(s,first),{dis:!R.atHand(s,first)}) : BTN("noPotion","potion","Пусто",{dis:true}))+
     BTN("pouch",open?"swords":"chest",open?"Умения":"Подсумок")+
     BTN("flee","run",s.enemy.boss?"Сильный враг · не сбежать":"Сбежать",{dis:s.enemy.boss})+'</div>';

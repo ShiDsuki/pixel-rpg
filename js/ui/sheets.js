@@ -55,23 +55,25 @@ function itemProps(it){
   if (it.use === "heal") p.push(`+${it.power} здоровья`);
   if (it.use === "mana") p.push(`+${it.power} маны`);
   if (it.meal) p.push(`Сон на привале: час за ${secs(BALANCE.camp.fed)} вместо ${secs(BALANCE.camp.hour)}`);
-  if (it.use === "learn") p.push(`Заклинание: ${SPELLS[it.spell].name}`);
+  if (it.use === "learn") p.push(`Учит: «${X.SKILLS[it.teach].name}»${X.knows(state, it.teach) ? " (уже изучено)" : ""}`);
+  if (it.use === "cast") p.push(scrollText(id), "Мана и знание заклинания не нужны", "Один свиток за бой, чтение тратит ход");
   return p.length ? `<ul class="props">${p.map(x => `<li>${x}</li>`).join("")}</ul>` : "";
 }
 function itemHead(it, extra){ return `<div class="sheet-head"><div class="sheet-icon t-${it.tone}">${itemIcon(it)}</div><div><div class="kind">${it.kind}${extra || ""}</div><h3>${it.name}</h3></div></div><p>${it.desc}</p>${itemProps(it)}`; }
-/* one place of the pouch: what lies here and what can be put instead */
-function showPouch(i){
-  const s = state, belt = R.pouch(s), id = belt[i], inCombat = s.mode === "combat" || s.mode === "dead", ids = [...new Set([...belt.filter(Boolean), ...s.inv.map(x => x.id).filter(R.potion)])];
-  const rows = ids.map(k => { const it = ITEMS[k], at = belt.indexOf(k); return `<div class="quest"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name} ×${count(k)}</b>${at === i ? `<span class="q-prog">лежит здесь</span>` : `<button class="btn" data-put="${k}"${inCombat ? " disabled" : ""}><span>Положить</span></button>`}<p>${it.use === "heal" ? `+${it.power} здоровья` : `+${it.power} маны`}.${at >= 0 && at !== i ? ` Сейчас на месте ${at + 1}${id ? ", зелья поменяются местами" : ""}.` : ""}</p></div>`; }).join("");
-  const btns = []; if (id && count(id)) btns.push({label:"Выпить", icon:"potion", cls:"primary", dis:inCombat || s.sleeping, fn:() => send({k:"use", id})}); if (id) btns.push({label:"Убрать", dis:inCombat, fn:() => send({k:"pouch", i, id:null})});
-  openSheet(sheetHead("potion", i ? `Место ${i + 1}` : "Место 1 · кнопка в бою", "Подсумок") + `<p>Сюда кладут зелья для боя. Одно место — один вид, в любом количестве. Места в сумке они не занимают.</p>` + (rows || `<p class="note">Зелий пока нет. Их продаёт торговец в главном лагере.</p>`), btns, ev => {
+const scrollText = id => { const p = X.scrollPower(state, id), k = ITEMS[id].spell; return k === "heal" ? `+${p.low}–${p.high} здоровья` : `${p.low}–${p.high} урона${k === "ice" ? ", враг теряет ход" : ", сквозь броню"}`; };
+/* one place of the pouch (scrolls = one of those for scrolls): what lies here and what can be put instead */
+function showPouch(i, scrolls = false){
+  const s = state, belt = scrolls ? R.belt(s) : R.pouch(s), id = belt[i], inCombat = s.mode === "combat" || s.mode === "dead", ids = [...new Set([...belt.filter(Boolean), ...s.inv.map(x => x.id).filter(scrolls ? R.scroll : R.potion)])];
+  const rows = ids.map(k => { const it = ITEMS[k], at = belt.indexOf(k); return `<div class="quest"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name} ×${count(k)}</b>${at === i ? `<span class="q-prog">лежит здесь</span>` : `<button class="btn" data-put="${k}"${inCombat ? " disabled" : ""}><span>Положить</span></button>`}<p>${scrolls ? scrollText(k) : it.use === "heal" ? `+${it.power} здоровья` : `+${it.power} маны`}.${at >= 0 && at !== i ? ` Сейчас на месте ${at + 1}${id ? scrolls ? ", свитки поменяются местами" : ", зелья поменяются местами" : ""}.` : ""}</p></div>`; }).join("");
+  const btns = []; if (id && count(id) && !scrolls) btns.push({label:"Выпить", icon:"potion", cls:"primary", dis:inCombat || s.sleeping, fn:() => send({k:"use", id})}); if (id) btns.push({label:"Убрать", dis:inCombat, fn:() => send({k:"pouch", i, id:null, scrolls})});
+  openSheet(sheetHead(scrolls ? "scroll" : "potion", scrolls ? `Место для свитка ${i + 1}` : i ? `Место ${i + 1}` : "Место 1 · кнопка в бою", "Подсумок") + `<p>${scrolls ? "Сюда кладут свитки для боя. Кнопка «Подсумок» в бою покажет их. За бой можно прочесть один свиток, неиспользованный остаётся." : "Сюда кладут зелья для боя."} Одно место — один вид, в любом количестве. Места в сумке они не занимают.</p>` + (rows || `<p class="note">${scrolls ? "Свитков" : "Зелий"} пока нет. Их продаёт торговец в главном лагере.</p>`), btns, ev => {
     const b = ev.target.closest("[data-put]"); if (!b || b.disabled) return false;
-    closeSheet(); send({k:"pouch", i, id:b.dataset.put}); return true;
+    closeSheet(); send({k:"pouch", i, id:b.dataset.put, scrolls}); return true;
   });
 }
 function showInvItem(i){
   const x = state.inv[i]; if (!x) return;
-  const free = R.pouch(state).indexOf(null);
+  const scroll = R.scroll(x.id), free = (scroll ? R.belt(state) : R.pouch(state)).indexOf(null);
   const it = ITEMS[x.id], inCombat = state.mode === "combat", btns = [];
   const trial=compareItem(x.id);
   let note = trial.html;
@@ -79,8 +81,9 @@ function showInvItem(i){
     btns.push({label:"Надеть", icon:"armor", cls:"primary", dis:inCombat || state.sleeping || trial.full, fn:() => send({k:"equip", i, id:x.id})});
     if (inCombat) note = `<p class="note">В бою переодеться не получится.</p>`;
   }
-  if (it.use) btns.push({label:it.use === "learn" ? "Прочитать" : "Выпить", icon:it.icon, cls:"primary", dis:state.mode === "dead" || state.sleeping, fn:() => send({k:"use", id:x.id})});
-  if (R.potion(x.id) && !R.pouched(state, x.id)) { note += `<p class="note">Чтобы пить в бою, положите зелье в подсумок.</p>`; if (free >= 0) btns.push({label:"В подсумок", icon:"chest", dis:inCombat || state.mode === "dead", fn:() => send({k:"pouch", i:free, id:x.id})}); }
+  const known = it.use === "learn" && X.knows(state, it.teach); if (known) note += `<p class="note">Вы это уже знаете. Книгу можно продать торговцу.</p>`;
+  if (it.use && !scroll) btns.push({label:it.use === "learn" ? "Изучить" : "Выпить", icon:it.icon, cls:"primary", dis:state.mode === "dead" || state.sleeping || known || it.use === "learn" && inCombat, fn:() => send({k:"use", id:x.id})});
+  if ((scroll || R.potion(x.id)) && !R.pouched(state, x.id)) { note += `<p class="note">${scroll ? "Чтобы прочесть в бою, положите свиток в подсумок." : "Чтобы пить в бою, положите зелье в подсумок."}${free < 0 ? " Сейчас там нет свободного места." : ""}</p>`; if (free >= 0) btns.push({label:"В подсумок", icon:"chest", cls:scroll ? "primary" : "", dis:inCombat || state.mode === "dead", fn:() => send({k:"pouch", i:free, id:x.id, scrolls:scroll})}); }
   if (it.cook) { btns.push({label:"Пожарить", icon:"fire", cls:"primary", dis:!byFire(), fn:() => { showCook("meat"); return true; }}); if (!byFire()) note += `<p class="note">Пожарить можно у костра: на привале, в главном лагере или под знакомой крышей.</p>`; }
   if (it.brew) { btns.push({label:"Заварить отвар", icon:"fire", cls:"primary", dis:!byFire(), fn:() => { showCook("brew"); return true; }}); if (!byFire()) note += `<p class="note">Заварить можно у костра: на привале, в главном лагере или под знакомой крышей.</p>`; }
   if (WORLD.shopAt(state)) btns.push({label:"К торговцу", icon:"coins",fn:()=>{showShop("sell");return true;}});
@@ -118,7 +121,7 @@ function showShop(side="buy", scroll=0){
     const label=(sale?"Продать":"Купить")+" · "+price;
     return `<div class="quest"><b><span class="t-${it.tone}">${itemIcon(it)}</span>${it.name}${sale && n>1?" ×"+n:""}</b>
       <button class="btn" data-trade="${id}" data-index="${i}" ${disabled?"disabled":""}><span>${label}</span></button>
-      <p>${it.desc}${!sale && n?" В сумке "+n+" шт.":""}${disabled?" <em>"+(full?"Нет места в сумке.":"Не хватает золота.")+"</em>":""}</p></div>`;
+      <p>${it.desc}${!sale && it.teach && X.knows(s,it.teach)?" <em>Вы это уже знаете.</em>":""}${!sale && n?" В сумке "+n+" шт.":""}${disabled?" <em>"+(full?"Нет места в сумке.":"Не хватает золота.")+"</em>":""}</p></div>`;
   };
   const tabs=["buy","sell"].map(k=>`<button class="btn${k===side?" primary":""}" data-side="${k}" aria-pressed="${k===side}">${k==="buy"?"Купить":"Продать"}</button>`).join("");
   const rows=sale ? s.inv.map((x,i)=>row(x.id,sellPrice(x.id),i,x.n)).join("") :
@@ -153,7 +156,7 @@ function showWatch(top, fed, draft = X.watchOf(state)){
   const back = () => showNap(top, fed);
   openSheet(sheetHead("shield", "При нападении во сне", "Защита во сне") + `<div class="watch-list" role="radiogroup" aria-label="Как герой защищается во сне">${Object.entries(WATCH).map(([k, w]) => `<button class="btn watch-opt" role="radio" aria-checked="${k === draft.style}" data-style="${k}">${icon(w.icon)}<span><b>${w.name}</b><small>${w.desc}</small></span></button>`).join("")}</div>
     <h4>Зелья здоровья за сон</h4><div class="watch-potions" role="radiogroup" aria-label="Зелья здоровья за сон">${[0, 1, 2].map(n => `<button class="btn" role="radio" aria-checked="${n === draft.potions}" data-potions="${n}"><span>${n}</span></button>`).join("")}</div>
-    <p class="note watch-note"></p><p class="note">Только пока герой защищается сам. Бинты и зелья маны останутся в сумке.</p>`,
+    <p class="note watch-note"></p><p class="note">Только пока герой защищается сам. Бинты, свитки и зелья маны он не тратит.</p>`,
     [{label:"Применить", cls:"primary", fn:() => { const w = X.watchOf(state); if (w.style === draft.style && w.potions === draft.potions) back(); else send({k:"watch", ...draft}, again(back)); return true; }}],
     ev => {
       const a = ev.target.closest("[data-style]"), b = ev.target.closest("[data-potions]"); if (!a && !b) return false;

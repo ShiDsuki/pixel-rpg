@@ -5,6 +5,8 @@ const BALANCE = {
   xp:{base:25, perLevel:15, perLevel2:5, perFrontier:.1, restBonus:.05},
   bag:20, res:12, chest:60, /* cells for things, for resources, in the chest */
   pouch:{places:4, start:["hp_potion", "mp_potion", null, null]}, /* potions at hand in a fight: one kind on a place, any number of it */
+  belt:{places:2},          /* scrolls at hand in a fight, kept in the same pouch */
+  scroll:{perFight:1, k:{fire:2, ice:1.5, heal:2}}, /* how many may be read in one fight; how much stronger than the spell of a hero of this level */
   path:{
     find:.05,                 /* chance of the way onward for one finished exploration: never grows, never guaranteed */
     hearthEvery:10, notes:40, fallGold:.2,
@@ -23,7 +25,7 @@ const BALANCE = {
   brew:{id:"herbs", n:3, mana:10}, /* drunk at once by any fire: so many bundles for up to so much mana */
   loot:[                      /* from = first frontier where it can be found, w = how often */
     {id:"hp_potion", from:1, w:24}, {id:"mp_potion", from:1, w:14}, {id:"gloves", from:1, w:6}, {id:"boots", from:1, w:6}, {id:"bone_dagger", from:1, w:6},
-    {id:"hunting_bow", from:1, w:5}, {id:"iron_sword", from:2, w:6}, {id:"iron_helm", from:3, w:6}, {id:"ice_scroll", from:3, w:4}, {id:"chainmail", from:6, w:5},
+    {id:"hunting_bow", from:1, w:5}, {id:"iron_sword", from:2, w:6}, {id:"iron_helm", from:3, w:6}, {id:"ice_scroll", from:3, w:4}, {id:"cast_fire", from:2, w:3}, {id:"cast_ice", from:2, w:3}, {id:"cast_heal", from:2, w:3}, {id:"chainmail", from:6, w:5},
     {id:"blood_ring", from:8, w:4}, {id:"tower_shield", from:10, w:4}, {id:"yew_bow", from:12, w:4}, {id:"war_axe", from:20, w:3}, {id:"bandage", from:1, w:14}, {id:"greatsword", from:4, w:5},
   ],
   hit:{low:.85, high:1.15, armour:.5},

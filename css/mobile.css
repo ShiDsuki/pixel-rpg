@@ -307,7 +307,7 @@ summary:before{content:"＋"}details[open] summary:before{content:"−"}.reset{m
 
 /* the pouch and the two parts of the bag */
 .pouch-head{display:flex;align-items:baseline;gap:8px}.pouch-head b{font:normal 18px/1.25 var(--f-display);color:var(--bone)}.pouch-head small{color:var(--ink-dim);font:500 13px/1.2 var(--f-body)}
-.pouch-cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px 0 4px}.pouch-cells .cell{cursor:pointer}.pouch-cells .cell:first-child{outline:1px solid var(--gold);outline-offset:-3px}
+.pouch-cells{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:4px 0}.pouch-cells small{grid-column:span 4;color:var(--ink-dim);font:500 13px/1.2 var(--f-body)}.pouch-cells small+small{grid-column:span 2;margin-left:6px}.pouch-cells [data-belt="0"]{margin-left:6px;width:calc(100% - 6px)}.pouch-cells .cell{cursor:pointer}.pouch-cells [data-pouch="0"]{outline:1px solid var(--gold);outline-offset:-3px}
 .pouch-cells .plus{color:var(--ink-faint);font:400 22px/1 var(--f-body)}.pouch-cells .cell.out .ic{opacity:.35}
 #pouchBox .note{margin:0 0 8px}
 .bag-tabs{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:5px;margin-bottom:2px}.bag-tabs .btn{min-height:44px;padding:0 4px;font-size:13px}.bag-tabs .btn.on{border-color:var(--gold);color:var(--gold)}

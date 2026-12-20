@@ -17,7 +17,7 @@ const ITEM_PX = {
   war_axe:"assets/items/war_axe.png"};
 const COIN_PX = "assets/items/coin.png";
 document.querySelector(".gold img.coin")?.setAttribute("src", COIN_PX);
-const itemIcon = it => it.px ? `<img class="ic px" src="${it.px}" alt="" aria-hidden="true">` : icon(it.icon);
+const itemIcon = it => it.px ? `<img class="ic px" src="${it.px}" alt="" aria-hidden="true">` : it.mark ? `<svg class="ic marked" aria-hidden="true"><use href="#i-${it.icon}" x="22%" width="78%" height="78%"/><use href="#i-${it.mark}" y="50%" width="50%" height="50%"/></svg>` : icon(it.icon); /* mark = a small sign in the corner: which book or scroll it is */
 /* names of skills in the log and the chat. The world marks them itself (<span data-skill>), names in quotes are found here;
    in the chat a name also counts without quotes when it is written as in the game, with a capital letter. The text is already escaped */
 const SKILL_FORMS = {"парирования":"deflect", "парированием":"deflect", "ударом кромкой щита":"rim", "отвод":"deflect", "кромка щита":"rim", "в щель":"gap", "на слух":"listen", "ответный шаг":"riposte", "лёгкий шаг":"shadow", /* the second half are names of before: old logs still hold them */ "отвода":"deflect", "отводом":"deflect", "кромкой щита":"rim", "финта":"feint", "полумечом":"halfsword", "подреза":"slash", "отскока":"stepback", "отскоком":"stepback"};

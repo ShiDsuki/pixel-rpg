@@ -46,7 +46,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
     if (i >= 0) a.splice(i, 1); else { if (a.length >= max) a.splice(list === "others" ? Math.max(0, a.indexOf(firstOf(s))) : 0, 1); a.push(id); }
     return true;
   }
-  function learn(s, id){ if (!SKILLS[id] || knows(s, id)) return false; s.skills.known.push(id); return true; }
+  function learn(s, id){ if (!SKILLS[id] || knows(s, id)) return false; (TECH[id] && TECH[id].spell ? s.spells : s.skills.known).push(id); return true; }
   /* the mentor teaches the second technique of a weapon only to those who have won with it: [victories, needed] or null */
   const trial = (s, id) => { const t = SKILLS[id]; return t && t.kit && t.learn ? [Math.min(B.practice.wins, s.skills.marks["win_" + t.kit] || 0), B.practice.wins] : null; };
   const canBuy = (s, id) => { const l = SKILLS[id] && SKILLS[id].learn, w = trial(s, id); return !!l && !knows(s, id) && s.gold >= l.price && !(w && w[0] < w[1]); };
@@ -107,6 +107,13 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
     if (id === "listen" && !hidden(s)) return "Цель и так видна";
     if (id === "windup" && f.windup) return "Замах уже готов";
     return "";
+  }
+  /* a scroll: the spell of a hero of this level, only stronger; the weather touches it as well. It needs neither mana nor knowledge */
+  const scrollPower = (s, id) => { const k = ITEMS[id].spell, t = T[k], of = x => Math.round((x + s.level * t.perLevel) * R.byWeather(s, k) * B.scroll.k[k]); return {low:of(t.low), high:of(t.high)}; };
+  function scrollBlock(s, id){
+    if (!R.scroll(id) || !R.atHand(s, id)) return "Нет свитка";
+    if (s.fight && (s.fight.used.scroll || 0) >= B.scroll.perFight) return "Один за бой";
+    return ITEMS[id].spell === "heal" && s.hp >= R.maxHp(s) ? "Здоровье полное" : "";
   }
   /* what the moment means for it: [text, is it a good moment] */
   function hint(s, id){
@@ -172,7 +179,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
     return null;
   }
 
-  /* one move of the hero: "attack" | "guard" | "flee" | "tech:id" | "drink:item". null = not allowed, nothing changed */
+  /* one move of the hero: "attack" | "guard" | "flee" | "tech:id" | "drink:item" | "read:scroll". null = not allowed, nothing changed */
   function move(s, what, d){
     const e = s.enemy, f = s.fight, ev = []; if (s.mode !== "combat" || !e || !f || e.hp <= 0 || s.hp <= 0 || s.owes) return null;
     const [kind, id] = what.split(":");
@@ -183,6 +190,12 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
       if (d.chance(R.flee(s) + (R.weather(s).flee || 0) + (e.far ? F.fleeFar : 0))) { s.mode = "explore"; s.enemy = null; s.fight = null; s.defending = false; return [{t:"fled", name:e.name}]; }
       ev.push({t:"caught"});
     } else if (kind === "drink") { const r = ITEMS[id] && ITEMS[id].power && R.atHand(s, id) ? R.drink(s, id) : null; if (!r) return null; ev.push({t:"drink", id, ...r}); }
+    else if (kind === "read") {
+      if (scrollBlock(s, id)) return null; const k = ITEMS[id].spell, p = scrollPower(s, id), n = d.rnd(p.low, p.high), mod = R.byWeather(s, k);
+      R.takeItem(s, id); f.used.scroll = (f.used.scroll || 0) + 1;
+      if (k === "heal") { const heal = Math.min(R.maxHp(s) - s.hp, n); s.hp += heal; ev.push({t:"spell", id:k, scroll:id, heal, mod}); }
+      else { const held = k === "ice" && !e.frozen && e.plan; if (held) e.stopped = true; ev.push({t:"spell", id:k, scroll:id, dmg:n, mod, held, falters:R.damageEnemy(s, n)}); } /* its ice holds anybody for a turn, whatever he was about to do */
+    }
     else if (kind === "tech") {
       if (!prepared(s).includes(id) || block(s, id)) return null;
       const t = T[id]; f.cd[id] = (t.cd || 0) + 1;
@@ -423,6 +436,6 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
     Object.assign(s.skills, {first:{...set.first}, others:ok(set.others), pass:ok(set.pass), calm:ok(set.calm)});
     return gone;
   }
-  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, lesson, before, taught, block, hint, move, reply, defend, defendOld, leaving, healer, harm, cost, POTION, finish, watchOf, sign, snapshot, missing, wear};
+  return {SKILLS, freshSkills, freshFight, chosen, cls, kit, knows, has, lacks, firstOf, prepared, setFirst, toggle, learn, trial, canBuy, buyLesson, practice, begin, plan, stops, idle, strikes, hidden, firstStep, lesson, before, taught, block, scrollPower, scrollBlock, hint, move, reply, defend, defendOld, leaving, healer, harm, cost, POTION, finish, watchOf, sign, snapshot, missing, wear};
 }
 if (typeof module === "object") module.exports = {makeCombat};

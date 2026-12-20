@@ -2,7 +2,7 @@
 /* ================= preparation by a fire: techniques, skills, saved sets; the smith; the skills page of the journal ================= */
 const PREP = {tab:"tech"};
 const learnNote = id => {
-  const t = X.SKILLS[id], l = t.learn; if (!l) return t.spell ? "Изучается по свитку." : "";
+  const t = X.SKILLS[id], l = t.learn; if (!l) return t.spell ? "Изучается по книге." : "";
   return `Практика: ${l.txt.charAt(0).toLowerCase() + l.txt.slice(1)}, ${Math.min(l.n, state.skills.marks[l.mark] || 0)} из ${l.n}.`;
 };
 const WON = {sword:"мечом без щита", shield:"со щитом", great:"двуручным оружием", dagger:"кинжалом", bow:"луком"};
@@ -38,7 +38,7 @@ function prepContent(tab){
   const s = state; if (tab) PREP.tab = tab;
   const can = byFire();
   const note = can ? loc().main && PREP.tab !== "sets" ? `<p class="note">У вас ${s.gold} золота. Наставник у костра учит за плату, а практика учит сама.</p>` : "" : `<p class="note">Для смены умений и навыков нужен привал или огонь поселения.</p>`;
-  const about = {tech:"Умения вы применяете в бою сами.", skills:"Навыки действуют всегда, нажимать ничего не нужно."}[PREP.tab];
+  const about = {tech:"Умения вы применяете в бою сами.", skills:"Подготовленные навыки срабатывают сами, когда для них есть условия."}[PREP.tab];
   return {html:(about ? `<p class="note">${about}</p>` : "") + note + {tech:prepTech, skills:prepSkills, sets:prepSets}[PREP.tab](), handle:ev => {
     const q = k => { const b = ev.target.closest(`[data-${k}]`); return b && !b.disabled ? b.getAttribute("data-" + k) : null; };
     let v;

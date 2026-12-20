@@ -17,7 +17,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   const N = (v, k = "hurt") => `<b class="n n-${k}">${v}</b>`, IREF = id => `<span class="item-ref">${ITEMS[id].name}</span>`, SREF = (id, txt) => `<span data-skill="${id}">${txt || X.SKILLS[id].name}</span>`, /* a press on it opens the description */ g = (e, m, f) => e.f === 2 ? f.replace(/а$/, "о") : e.f ? f : m;
   const fx = (...a) => { out.push(a); }, snd = k => fx("snd", k), haptic = k => fx("haptic", k), pop = (...a) => fx("pop", ...a);
   function say(t, h, extra){ const m = {t, h, at:Math.round(when && when < now ? when : now), ...(extra || {})}; (t === "chat" ? s.chat : s.log).push(m); fx("say", m); }
-  const SHOWN = ["hp", "mp", "gold", "mode", "enemy", "fight", "defending", "inv", "pouch", "loc", "place", "act", "ask", "haven", "sleeping", "restHours", "night", "time", "clock", "weather"];
+  const SHOWN = ["hp", "mp", "gold", "mode", "enemy", "fight", "defending", "inv", "pouch", "belt", "loc", "place", "act", "ask", "haven", "sleeping", "restHours", "night", "time", "clock", "weather"];
   const beat = ms => fx("beat", JSON.parse(JSON.stringify(Object.fromEntries(SHOWN.map(k => [k, s[k] ?? null])))), ms);
 
   /* --- the calendar, the weather, prices: also asked by the screen, so the hero is an argument --- */
@@ -41,7 +41,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     const o = {}; for (const [k, v] of Object.entries(t)) { const m = k === "rain" ? "snow" : k === "storm" ? "blizzard" : k; o[m] = (o[m] || 0) + v; }
     o.frost = (o.frost || 0) + 1; return o;
   }
-  const SHOP = {hp_potion:15, mp_potion:15, bandage:6, roast_meat:8, wood_shield:25, boots:40, bone_dagger:40, iron_helm:45, hunting_bow:55, greatsword:60, ice_scroll:60};
+  const SHOP = {hp_potion:15, mp_potion:15, bandage:6, roast_meat:8, wood_shield:25, boots:40, bone_dagger:40, iron_helm:45, hunting_bow:55, greatsword:60, cast_fire:30, cast_ice:30, cast_heal:30, ice_scroll:60};
   function sellPrice(h, id){
     const it = ITEMS[id], k = X.has(h, "haggle") ? B.calm.haggle : 1;
     if (it.price) return Math.max(1, Math.round(it.price * k));
@@ -191,9 +191,10 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   }
   function tellSpell(v, e){
     const note = v.mod > 1 ? " Погода усиливает чары." : v.mod < 1 ? " Погода гасит часть силы." : ""; fx("cast", v.id); snd(v.id);
-    if (v.id === "heal") { pop("hero", "+" + v.heal, "heal"); say("heal", `${SREF("heal")}: тёплый свет окутывает раны. ${N("+" + v.heal, "heal")} здоровья.${note}`); return haptic("good"); }
-    if (v.id === "fire") { say("magic", `${SREF("fire")} срывается с пальцев. ${e.name} получает ${N(v.dmg, "deal")} урона.${note}`); showFoeHurt(v.dmg, false, 400); }
-    if (v.id === "ice") { say("magic", `${SREF("ice")}: иней бежит по земле. ${e.name} получает ${N(v.dmg, "deal")} урона${v.held ? ` и ${v.held === "rush" ? "замирает посреди рывка" : "не может подойти"}` : ""}.${note}`); showFoeHurt(v.dmg, false, 440); }
+    const what = id => v.scroll ? `${IREF(v.scroll)} вспыхивает и рассыпается в руках` : SREF(id);
+    if (v.id === "heal") { pop("hero", "+" + v.heal, "heal"); say("heal", `${what("heal")}: тёплый свет окутывает раны. ${N("+" + v.heal, "heal")} здоровья.${note}`); return haptic("good"); }
+    if (v.id === "fire") { say("magic", `${v.scroll ? `${what()}: огонь срывается с пальцев` : `${SREF("fire")} срывается с пальцев`}. ${e.name} получает ${N(v.dmg, "deal")} урона.${note}`); showFoeHurt(v.dmg, false, 400); }
+    if (v.id === "ice") { say("magic", `${what("ice")}: иней бежит по земле. ${e.name} получает ${N(v.dmg, "deal")} урона${v.held ? ` и ${v.held === "rush" ? "замирает посреди рывка" : v.scroll ? "теряет ход" : "не может подойти"}` : ""}.${note}`); showFoeHurt(v.dmg, false, 440); }
     haptic("hit"); if (v.falters) tellFalter(e);
   }
   function tellDrink(id, n){
@@ -248,7 +249,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
      count the hero's own moves only and live as long as the night does, whoever is in charge;
      auto = the hero defends himself; next = the moment of his next move, or the end of the player's time to answer */
   const raid = h => h.mode === "combat" && h.night && h.night.at ? h.night : null;
-  const supplies = () => Object.fromEntries(s.inv.filter(x => x.id === "bandage" || /^(heal|mana)$/.test(ITEMS[x.id].use)).map(x => [x.id, R.count(s, x.id)]));
+  const supplies = () => Object.fromEntries(s.inv.filter(x => x.id === "bandage" || /^(heal|mana|cast)$/.test(ITEMS[x.id].use)).map(x => [x.id, R.count(s, x.id)]));
   /* who may come to a fire at night: local enemies, but not those who never leave their spot and not the mighty ones */
   const guests = L => L.night || L.enemies.filter(k => !ENEMIES[k].still && !ENEMIES[k].elite && !ENEMIES[k].boss);
   function startRaid(at){
@@ -479,10 +480,11 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     take(){ const n = raid(s); if (!n || !n.auto) return false; n.auto = false; n.next = now + C.think; say("title", "Вы снова в бою", {icon:"swords", mood:"good"}); haptic("hit"); return true; },
     use(c){
       const it = own(ITEMS, c.id) && ITEMS[c.id]; if (!it || !it.use || !R.count(s, c.id) || s.mode === "dead" || s.sleeping || (raid(s) || {}).auto) return false;
-      if (it.use === "learn") {
-        if (s.spells.includes(it.spell)) { say("lore", `Вы уже знаете «${SPELLS[it.spell].name}». Свиток бесполезен.`); return true; }
-        R.takeItem(s, c.id); s.spells.push(it.spell); snd("ice"); say("magic", `Руны вспыхивают и гаснут. Вы выучили заклинание «${SPELLS[it.spell].name}». Подготовить его к бою можно у огня, в «Подготовке».`); haptic("good"); return true;
+      if (it.use === "learn") { /* a book is for a quiet hour; a known one is never spent */
+        if (s.mode === "combat" || !X.learn(s, it.teach)) return false;
+        R.takeItem(s, c.id); snd("ice"); say("magic", `Вы дочитываете, и буквы на страницах гаснут. Изучено: «${SREF(it.teach)}». Подготовить к бою можно у огня, в «Подготовке».`); haptic("good"); return true;
       }
+      if (it.use === "cast") return s.mode === "combat" && manual("read:" + c.id);
       if (s.mode === "combat") return manual("drink:" + c.id);
       tellDrink(c.id, R.drink(s, c.id).n); return true;
     },
@@ -588,10 +590,10 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       if (!canDress() || !own(s.equip, c.slot) || !s.equip[c.slot]) return false;
       const was = X.kit(s), id = R.unequip(s, c.slot); if (id) say("deal", `Вы снимаете ${IREF(id)}.`); else say("warn", "Сумка полна — снять не получится."); tellGrip(was); if (id && armed(c.slot)) tellNote(); return true;
     },
-    /* the potions at hand: which one lies on which place. Looking for another one in the middle of a fight is too late */
+    /* the potions (c.scrolls: the scrolls) at hand: which one lies on which place. Looking for another one in the middle of a fight is too late */
     pouch(c){
       if (s.mode === "combat" || s.mode === "dead" || c.id != null && !own(ITEMS, c.id)) return false;
-      const ok = R.setPouch(s, c.i, c.id ?? null); if (ok === null) say("warn", "Сумка полна: зелья из подсумка некуда переложить."); else if (ok) snd("click"); return ok !== false;
+      const ok = R.setPouch(s, c.i, c.id ?? null, c.scrolls === true); if (ok === null) say("warn", `Сумка полна: ${c.scrolls === true ? "свитки" : "зелья"} из подсумка некуда переложить.`); else if (ok) snd("click"); return ok !== false;
     },
     sort(){ if (s.mode === "combat" || s.mode === "dead" || !R.sort(s)) return false; snd("click"); return true; },
     drop(c){ const x = inBag(c); if (!x || s.mode === "combat" || s.mode === "dead") return false; const n = R.loose(s, x); if (!n) return false; s.inv.splice(c.i, 1); /* what is in the pouch is not thrown away by a slip */ say("lore", `Вы оставляете ${IREF(x.id)}${n > 1 ? ` (${n} шт.)` : ""} на земле.`); return true; },
@@ -674,6 +676,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     finish(); return end(ok && cmd.k !== "tick", did || held && !P.onHold(s));
   }
   function finish(){
+    if (!s.toldScroll && s.mode !== "combat" && s.inv.some(x => R.scroll(x.id))) { s.toldScroll = true; if (!R.belt(s).some(Boolean)) say("lore", "Это свиток на один раз. Положите его в подсумок, и его можно будет прочесть в бою: мана не нужна, один свиток за бой."); }
     tellNews(); tellThreat(); if (P.onHold(s)) P.walkOn(s, now);
     for (const a of ACH) if (s.ach[a.id] == null && a.test(s)) { s.ach[a.id] = s.stats.days; say("title", `Запись в дневнике: ${a.name}`, {icon:"scroll", mood:"good"}); }
     s.hp = Math.min(s.hp, R.maxHp(s)); s.mp = Math.min(s.mp, R.maxMp(s)); s.log = s.log.slice(-60); s.chat = s.chat.slice(-60);

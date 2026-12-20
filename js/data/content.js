@@ -30,7 +30,12 @@ const ITEMS = {
   raw_meat:{res:true, name:"Сырое мясо", icon:"claw", tone:"blood", stack:true, price:2, cook:"roast_meat", unit:["кусок мяса", "куска мяса", "кусков мяса"], kind:"Ресурс", desc:"Свежая дичь. Из куска выходит одна порция жареного мяса: пожарить можно у любого костра."},
   roast_meat:{name:"Жареное мясо", icon:"fire", tone:"leather", stack:true, meal:true, kind:"Еда", desc:"Горячая порция с дымком. Если поесть перед сном на привале, силы вернутся быстрее."},
   herbs:{res:true, name:"Душистые травы", icon:"heal", tone:"wood", stack:true, price:2, brew:true, unit:["пучок трав", "пучка трав", "пучков трав"], kind:"Ресурс", desc:"Из 3 пучков у костра можно заварить отвар и восстановить до 10 маны."},
-  ice_scroll:{name:"Свиток ледяных оков", icon:"scroll", tone:"bone", use:"learn", spell:"ice", stack:true, kind:"Свиток", desc:"Пергамент покрыт инеем. Прочтите, чтобы выучить заклинание."},
+  /* a book teaches for good (teach = any skill or spell) and is gone; its id is from the days when it was called a scroll */
+  ice_scroll:{name:"Книга ледяных оков", icon:"scroll", mark:"star", tone:"gold", use:"learn", teach:"ice", stack:true, kind:"Книга", desc:"Обложка холодная на ощупь. Учит заклинанию навсегда, после чтения исчезает."},
+  /* a scroll is read once in a fight by anybody: no mana, no knowledge; numbers are in balance.js (B.scroll) */
+  cast_fire:{short:"Свиток огня", name:"Свиток огненной стрелы", icon:"scroll", mark:"flame", tone:"blood", use:"cast", spell:"fire", stack:true, kind:"Свиток", desc:"Края обуглены, буквы ещё тёплые. Обжигает врага, броня не помогает."},
+  cast_ice:{short:"Свиток оков", name:"Свиток ледяных оков", icon:"scroll", mark:"snow", tone:"mana", use:"cast", spell:"ice", stack:true, kind:"Свиток", desc:"Пергамент покрыт инеем. Ранит врага и отнимает у него ход, даже вплотную. Выученное заклинание вблизи так не умеет."},
+  cast_heal:{short:"Свиток лечения", name:"Свиток исцеления", icon:"scroll", mark:"heal", tone:"bone", use:"cast", spell:"heal", stack:true, kind:"Свиток", desc:"Строки написаны мягкой рукой. Затягивает раны."},
 };
 
 

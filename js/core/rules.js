@@ -46,10 +46,12 @@ function makeRules({ITEMS, ENEMIES, WEATHER, B}){
   /* --- the bag ---
      s.inv is one list, but things and resources (ITEMS[..].res) have cells of their own.
      s.pouch = [potion or null, ...]: which potions are at hand in a fight, in the player's order. They stay in s.inv,
-     but all of such a kind lie in the pouch and take no cell. No limit for one fight: a sip costs a turn and gold (tests/potions.cjs) */
-  const pouch = s => s.pouch || B.pouch.start;
-  const pouched = (s, id) => pouch(s).includes(id);
+     but all of such a kind lie in the pouch and take no cell. No limit for one fight: a sip costs a turn and gold (tests/potions.cjs)
+     s.belt = the same for scrolls, on places of their own in the same pouch */
+  const pouch = s => s.pouch || B.pouch.start, belt = s => s.belt || Array(B.belt.places).fill(null);
+  const pouched = (s, id) => pouch(s).includes(id) || belt(s).includes(id);
   const potion = id => !!(ITEMS[id] && ITEMS[id].power && /^(heal|mana)$/.test(ITEMS[id].use));
+  const scroll = id => !!(ITEMS[id] && ITEMS[id].use === "cast");
   const loose = (s, x) => pouched(s, x.id) ? 0 : x.n;
   const isRes = id => !!ITEMS[id].res, cap = res => res ? B.res : B.bag;
   const cells = (s, res = false) => s.inv.filter(x => isRes(x.id) === res && loose(s, x) > 0).length;
@@ -58,18 +60,18 @@ function makeRules({ITEMS, ENEMIES, WEATHER, B}){
     const same = stacks(id) && s.inv.find(x => x.id === id);
     return !!same || pouched(s, id) || !full(s, isRes(id));
   }
-  /* how many of this potion can be drunk in a fight: only what is in the pouch */
+  /* how many of this potion or scroll can be used in a fight: only what is in the pouch */
   const atHand = (s, id) => pouched(s, id) ? count(s, id) : 0;
-  /* puts a potion on a place; if it already lies on another one, the two change places. null = empties the place */
-  function setPouch(s, i, id){
-    const was = pouch(s), now = was.slice(); if (!Number.isInteger(i) || i < 0 || i >= B.pouch.places || id !== null && (!potion(id) || !count(s, id) && !was.includes(id)) || was[i] === id) return false;
+  /* puts a potion (or, on the belt, a scroll) on a place; if it already lies on another one, the two change places. null = empties the place */
+  function setPouch(s, i, id, scrolls = false){
+    const key = scrolls ? "belt" : "pouch", was = scrolls ? belt(s) : pouch(s), now = was.slice(); if (!Number.isInteger(i) || i < 0 || i >= B[key].places || id !== null && (!(scrolls ? scroll : potion)(id) || !count(s, id) && !was.includes(id)) || was[i] === id) return false;
     const j = id === null ? -1 : was.indexOf(id); if (j >= 0) now[j] = was[i]; now[i] = id;
-    const before = s.pouch, over = Math.max(cells(s), B.bag); s.pouch = now; if (cells(s) > over) { if (before) s.pouch = before; else delete s.pouch; return null; }
+    const before = s[key], over = Math.max(cells(s), B.bag); s[key] = now; if (cells(s) > over) { if (before) s[key] = before; else delete s[key]; return null; }
     return true;
   }
-  /* by kind: weapons, shields, armour, jewels, potions, scrolls, supplies, food, resources; the stronger first, then by name */
+  /* by kind: weapons, shields, armour, jewels, potions, scrolls, books, supplies, food, resources; the stronger first, then by name */
   const KIND = ["weapon", "shield", "head", "chest", "hands", "feet", "ring", "amulet"];
-  const rank = it => it.res ? 12 : it.slot ? KIND.indexOf(it.slot) : it.power ? 8 : it.use === "learn" ? 9 : it.meal ? 11 : 10;
+  const rank = it => it.res ? 12 : it.slot ? KIND.indexOf(it.slot) : it.power ? 8 : it.use === "cast" ? 9 : it.use === "learn" ? 9.5 : it.meal ? 11 : 10;
   const worth = (s, id) => (ITEMS[id].atk || 0) + (ITEMS[id].def || 0) + forged(s, id);
   function sort(s){
     const was = s.inv.map(x => x.id).join(); s.inv.sort((a, b) => rank(ITEMS[a.id]) - rank(ITEMS[b.id]) || worth(s, b.id) - worth(s, a.id) || (ITEMS[a.id].name < ITEMS[b.id].name ? -1 : ITEMS[a.id].name > ITEMS[b.id].name ? 1 : 0));
@@ -137,7 +139,7 @@ function makeRules({ITEMS, ENEMIES, WEATHER, B}){
     return {mult, gold:Math.round(d.rnd(b.gold[0], b.gold[1]) * mult * grow), xp:Math.round(b.xp * mult * grow), boss:!!b.boss, drop:b.elite ? B.drop.elite : B.drop.normal};
   }
   const turns = k => { const a = k % 100, b = k % 10; return k + " " + (a > 10 && a < 20 ? "ходов" : b === 1 ? "ход" : b > 1 && b < 5 ? "хода" : "ходов"); };
-  return {pouch, pouched, potion, loose, isRes, cap, cells, full, room, atHand, setPouch, sort, turns, forgeKind, forged, forgeMax, forgePrice, forge, soak, worn, maxHp, maxMp, atk, def, crit, flee, xpNext, growth, stacks, count, weather, byWeather, below, pickFoe, addItem, takeItem, equip, unequip, addXp,
+  return {pouch, belt, pouched, potion, scroll, loose, isRes, cap, cells, full, room, atHand, setPouch, sort, turns, forgeKind, forged, forgeMax, forgePrice, forge, soak, worn, maxHp, maxMp, atk, def, crit, flee, xpNext, growth, stacks, count, weather, byWeather, below, pickFoe, addItem, takeItem, equip, unequip, addXp,
     makeEnemy, damageHero, damageEnemy, drink, reward};
 }
 if (typeof module === "object") module.exports = {makeDice, makeRules};
