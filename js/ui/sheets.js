@@ -69,7 +69,8 @@ function showInvItem(i){
     if (inCombat) note = `<p class="note">В бою переодеться не получится.</p>`;
   }
   if (it.use) btns.push({label:it.use === "learn" ? "Прочитать" : "Выпить", icon:it.icon, cls:"primary", dis:state.mode === "dead" || state.sleeping, fn:() => send({k:"use", id:x.id})});
-  if (it.cook) { btns.push({label:"Пожарить", icon:"fire", cls:"primary", dis:!byFire(), fn:() => { showCook(); return true; }}); if (!byFire()) note += `<p class="note">Пожарить можно у костра: на привале, в главном лагере или под знакомой крышей.</p>`; }
+  if (it.cook) { btns.push({label:"Пожарить", icon:"fire", cls:"primary", dis:!byFire(), fn:() => { showCook("meat"); return true; }}); if (!byFire()) note += `<p class="note">Пожарить можно у костра: на привале, в главном лагере или под знакомой крышей.</p>`; }
+  if (it.brew) { btns.push({label:"Заварить отвар", icon:"fire", cls:"primary", dis:!byFire(), fn:() => { showCook("brew"); return true; }}); if (!byFire()) note += `<p class="note">Заварить можно у костра: на привале, в главном лагере или под знакомой крышей.</p>`; }
   if (WORLD.shopAt(state)) btns.push({label:"К торговцу", icon:"coins",fn:()=>{showShop("sell");return true;}});
   let confirmDrop = null;
   btns.push({label:"Выбросить", fn:() => {

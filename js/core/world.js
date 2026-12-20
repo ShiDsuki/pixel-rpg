@@ -68,6 +68,8 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     let t = h.time || 0, c = h.clock || 0, calm = 1; for (let i = 0; i < hrs; i++) { if (++c >= 6) { c = 0; t = (t + 1) % 4; } calm *= 1 - (t === 3 ? C.night : C.day); }
     return {hrs, to:(gameHour(h) + hrs) % 24, ms:hrs * napStep(h, fed), hp:gainOf(h, "hp", hrs), mp:gainOf(h, "mp", hrs), risk:1 - calm};
   }
+  /* what a brew by the fire would give now: 0 = nothing to restore */
+  const brewGain = h => Math.min(B.brew.mana, R.maxMp(h) - h.mp);
   /* the hour of the day after n attempts: an attempt is one hour of the world; days = midnights passed */
   const huntTo = (h, n) => ({hour:(gameHour(h) + n) % 24, days:Math.floor((gameHour(h) + n) / 24)});
   const idle = h => !h.sleeping && !h.act && !h.ask;
@@ -331,7 +333,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
 
   /* --- the road: core/path.js decides, here it is told --- */
   function tellStep(r){
-    if (r.type === "hunt") return tellHunt(r);
+    if (r.type === "ground") return tellWork(r);
     const L = loc(); fx("endTrip");
     if (r.explored || r.delved) return tellExplored(r);
     if (r.type === "work") return tellDone(r.done);
@@ -343,22 +345,24 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     if (r.type === "enter") tellEnter(r);
   }
   const plural = (n, a, b, c) => { const x = n % 100, y = n % 10; return `${n} ${x > 10 && x < 20 ? c : y === 1 ? a : y > 1 && y < 5 ? b : c}`; }, tryWord = n => plural(n, "попытка", "попытки", "попыток");
-  /* the catch is told as it comes, but goes to the bag once: when the hunt is over or broken off */
-  function tellHunt(r){
+  /* the catch is told as it comes, but goes to the bag once: when the work is over or broken off */
+  function tellWork(r){
+    const g = P.groundText(r.slot, s.place.kind);
     /* an attempt is an hour of the day */
     for (let i = 0; i < r.tries; i++) if (++s.clock >= 6) advanceTime(null, true);
     s.wxAge = (s.wxAge || 0) + r.tries; if (s.wxAge >= 6 && d.chance(.15)) rollWeather();
-    if (r.tries > 1) say("lore", `Прошло ${tryWord(r.tries)} охоты. Добыто мяса: ${N(r.got, "deal")}.`);
-    else say(r.got ? "loot" : "lore", `Попытка ${r.done} из ${r.n}: ${r.got ? "добыча есть, кусок мяса." : d.pick(["следы увели в чащу и пропали.", "дичь почуяла вас раньше.", "силки пусты."])}`);
-    if (!r.over) return; fx("endTrip"); endHunt(r);
+    if (r.tries > 1) say("lore", `Прошло ${tryWord(r.tries)} ${g.of}. ${g.sum}: ${N(r.got, "deal")}.`);
+    else say(r.got ? "loot" : "lore", `Попытка ${r.done} из ${r.n}: ${r.got ? g.hit : d.pick(g.miss)}`);
+    if (!r.over) return; fx("endTrip"); endWork(r);
   }
-  function endHunt(r){
-    say("title", r.empty ? "Поляна опустела" : "Охота окончена", {icon:"claw", mood:r.all ? "good" : ""}); if (r.empty) say("lore", GROUNDS.glade.empty);
-    say("lore", `${r.done ? `Завершено: ${tryWord(r.done)}.` : "Ни одна попытка не завершена."} Осталось: ${s.place.glade.left}.`); tellCatch(); if (!r.all && r.done) say("lore", "В этот раз вы возвращаетесь с пустыми руками.");
+  function endWork(r){
+    const g = P.groundText(r.slot, s.place.kind);
+    say("title", r.empty ? g.bare : g.over, {icon:g.icon, mood:r.all ? "good" : ""}); if (r.empty) say("lore", g.empty);
+    say("lore", `${r.done ? `Завершено: ${tryWord(r.done)}.` : "Ни одна попытка не завершена."} Осталось: ${s.place[r.slot].left}.`); tellCatch(); if (!r.all && r.done) say("lore", "В этот раз вы возвращаетесь с пустыми руками.");
   }
   function tellCatch(){
     const a = Object.entries(P.collect(s)); for (const [id, n] of a) { say("loot", `В сумку: ${IREF(id)} ×${n}.`); snd("loot"); haptic("good"); }
-    for (const [id, n] of P.held(s)) say("warn", `Сумка полна. ${IREF(id)} ×${n} остаётся на поляне. Освободите место и заберите: если вы покинете это место или потерпите поражение, добыча будет утрачена.`); return a.length > 0;
+    for (const [id, n, g] of P.held(s)) say("warn", `Сумка полна. ${IREF(id)} ×${n} остаётся ${P.groundText(g, s.place.kind).where}. Освободите место и заберите: если вы покинете это место или потерпите поражение, добыча будет утрачена.`); return a.length > 0;
   }
   function tellEnter(r){
     const L = loc(); s.sinceCamp = 3; s.slept = false; s.defending = false; s.fight = null;
@@ -386,7 +390,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     if (r.type === "ask") return tellAsk();
     if (r.type === "item") { say("loot", `${d.pick(L.finds)} вы находите ${IREF(r.id)}.`); if (!R.addItem(s, r.id)) say("warn", "Но сумка полна. Придётся что-то выбросить."); else snd("loot"); return haptic("good"); }
     if (r.type === "coins") { s.gold += r.n; s.stats.gold += r.n; say("loot", `В пыли блестят монеты: ${N("+" + r.n, "gold")} золота.`); return snd("gold"); }
-    if (r.type === "glade") { say("title", GROUNDS.glade.name, {icon:"claw", mood:"good"}); say("lore", GROUNDS.glade.found); snd("loot"); return haptic("good"); }
+    if (r.type === "found") { const g = P.groundText(r.slot, s.place.kind); say("title", g.name, {icon:g.icon, mood:"good"}); say("lore", g.found); snd("loot"); return haptic("good"); }
     if (r.type === "spotted") return say("lore", "Камень под ногой качнулся. Вы вовремя убираете ногу и обходите яму: осторожный шаг себя оправдал.");
     if (r.type === "trap") { say("hurt", `Вы оступаетесь на камнях и сдираете колено. ${N("−" + r.n)} здоровья.`); hurtPlayer(r.n); if (s.hp <= 0) die(); return; }
     say("lore", d.pick(L.lore));
@@ -455,12 +459,12 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   const PREF_KEYS = [...Object.keys(PREFS), "vol", "heroStyle", "mix", "look"];
 
   function intro(){
-    refreshOffers(); say("sys", loc().name); say("title", `Добро пожаловать, ${esc(s.name)}`, {icon:"moon"}); say("lore", loc().enter); say("wx", WEATHER[s.weather].start); tellAsk();
+    refreshOffers(); say("sys", loc().name); say("title", `Добро пожаловать, ${esc(s.name)}`, {icon:"moon"}); say("lore", [].concat(loc().enter)[0]); say("wx", WEATHER[s.weather].start); tellAsk();
     if (opts.bots) say("chat", "Новенький? Бери зелья у торговца, на дороге шастают дезертиры.", {who:"Морвен"});
   }
 
   /* --- everything the player can do. A command that returns false changes nothing --- */
-  /* what lies at the glade is lost only by a move that names exactly how much: a screen that shows another number is refused */
+  /* what lies at a ground is lost only by a move that names exactly how much: a screen that shows another number is refused */
   const agreed = c => !P.kept(s) || c.left === P.kept(s);
   const DO = {
     tick:() => true,
@@ -513,9 +517,9 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     leaveInn(){ if (!s.inn || s.sleeping) return false; s.inn = false; snd("door"); say("lore", "Вы толкаете тяжёлую дверь и выходите на улицу. Голоса и тепло остаются за спиной."); return true; },
     revive(){
       if (s.mode !== "dead") return false;
-      const left = P.held(s), lost = P.fall(s); s.mode = "explore"; s.inn = false; s.sleeping = 0; s.night = null; s.weather = "overcast"; s.hp = Math.round(R.maxHp(s) * .5); s.mp = Math.round(R.maxMp(s) * .5);
+      const left = P.held(s).map(([id, n, g]) => [id, n, P.groundText(g, s.place.kind).lost]), lost = P.fall(s); s.mode = "explore"; s.inn = false; s.sleeping = 0; s.night = null; s.weather = "overcast"; s.hp = Math.round(R.maxHp(s) * .5); s.mp = Math.round(R.maxMp(s) * .5);
       say("sys", loc().name); snd("heal"); say("heal", `Вас нашли по свету фонаря и донесли до главного огня. Рекорд и вещи при вас, а кошелёк стал легче: ${N("−" + lost, "gold")} золота.`);
-      for (const [id, n] of left) say("warn", `На покинутой поляне осталось: ${IREF(id)} ×${n}.`);
+      for (const [id, n, where] of left) say("warn", `${where} осталось: ${IREF(id)} ×${n}.`);
       advanceTime(0); claimQuests(); refreshOffers(); return true;
     },
 
@@ -531,8 +535,9 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     hosts(){ if (!P.askHosts(s)) return false; tellAsk(); return true; },
     heal(){ const p = healPrice(s); if (!p || s.gold < p) return false; s.gold -= p; s.hp = R.maxHp(s); s.mp = R.maxMp(s); fx("glow"); snd("heal"); say("heal", `Лекарь промывает раны и меняет повязки. Здоровье и мана восстановлены. Золото: ${N("−" + p, "gold")}.`); return true; },
     talk(){ if (!P.haven(s) || !shopAt(s)) return false; say("lore", d.pick(loc().talk)); return true; },
-    /* a glade found while exploring: n attempts, then everything caught goes to the bag */
-    hunt(c){ if (!P.hunt(s, c.n, now)) return false; say("lore", GROUNDS.glade.start); snd("whoosh"); return true; },
+    /* a ground found while exploring: n attempts, then everything gathered goes to the bag */
+    hunt:c => DO.work({at:"glade", n:c.n}),
+    work(c){ if (!P.work(s, c.at, c.n, now)) return false; say("lore", P.groundText(c.at, s.place.kind).start); snd("whoosh"); return true; },
     collect(){ if (!P.free(s) || !P.held(s).length) return false; tellCatch(); return true; },
     /* raw into ready by any fire, one for one */
     cook(c){
@@ -540,7 +545,12 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       if (c.n < have && !R.count(s, it.cook) && s.inv.length >= B.bag) { say("warn", "Сумка полна. Пожарьте всё сразу или освободите место."); return true; }
       for (let i = 0; i < c.n; i++) R.takeItem(s, c.id); R.addItem(s, it.cook, c.n); snd("fire"); say("loot", `Мясо шипит над углями. Готово: ${IREF(it.cook)} ×${c.n}.`); haptic("good"); return true;
     },
-    stop(){ const a = s.act; if (!P.cancel(s)) return false; fx("endTrip"); if (a.kind === "hunt") { endHunt({done:a.done, all:a.got}); return true; } say("lore", "Вы останавливаетесь, переводите дух и оглядываетесь."); return true; },
+    /* herbs into mana, drunk on the spot: nothing to drink for means nothing spent */
+    brew(){
+      const b = B.brew, m = byFire(s) ? brewGain(s) : 0; if (m <= 0 || R.count(s, b.id) < b.n) return false;
+      for (let i = 0; i < b.n; i++) R.takeItem(s, b.id); s.mp += m; snd("drink"); say("magic", `Вы завариваете травы в котелке и пьёте отвар: ${N("+" + m, "mana")} маны.`); haptic("good"); return true;
+    },
+    stop(){ const a = s.act; if (!P.cancel(s)) return false; fx("endTrip"); if (P.slotOf(a)) { endWork({slot:P.slotOf(a), done:a.done, all:a.got}); return true; } say("lore", "Вы останавливаетесь, переводите дух и оглядываетесь."); return true; },
     onward(c){ const r = agreed(c) && P.goOn(s, d); if (!r) return false; tellEnter(r); return true; },
     go(c){
       const to = c.n === "camp" ? {camp:true} : c.fire !== undefined ? {fire:c.fire} : {n:c.n}; if (!to.camp && !Number.isInteger(to.fire !== undefined ? c.fire : c.n) || to.fire === 0 || !agreed(c) || !P.setOut(s, to, now, d)) return false;
@@ -609,7 +619,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     test(c){
       if (!opts.test) return false; const t = s.test = s.test || {};
       if (c.what === "slow") t.speed = 1; else if (c.what === "fast") t.speed = 10; else if (c.what === "find") t.find = true; else if (c.what === "raid") t.raid = 2;
-      else if (c.what === "glade") { if (!s.place || P.inside(s) || s.act) return false; s.place.glade = {...P.newGlade(), seen:true}; say("title", GROUNDS.glade.name, {icon:"claw", mood:"good"}); }
+      else if (P.SLOTS.includes(c.what)) { if (!s.place || P.inside(s) || s.act) return false; s.place[c.what] = {...P.newGround(c.what), seen:true}; const g = P.groundText(c.what, s.place.kind); say("title", g.name, {icon:g.icon, mood:"good"}); }
       else if (own(PLACES, c.what) && PLACES[c.what].wild) { Object.assign(s, {ask:null, act:null, enemy:null, fight:null, inn:false, sleeping:0, night:null, lantern:true}); P.leave(s, "back"); fx("endTrip"); tellEnter(P.enter(s, Math.max(s.record, PLACES[c.what].from || 1), d, c.what)); if (s.place.den) s.place.den.seen = true; if (s.place.fire) s.place.fire.met = true; }
       else if (c.what === "nine") { Object.assign(s, {ask:null, act:null, enemy:null, fight:null, inn:false, sleeping:0, night:null, lantern:true}); P.leave(s, "back"); s.record = 9; fx("endTrip"); tellEnter(P.enter(s, 9, d)); } else return false;
       return true;
@@ -627,8 +637,8 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       if (s.sleeping) { if (!s.sleepNext || s.sleepNext > now + stepOf(s) + SLEEP_AHEAD) { s.sleepNext = now + (s.sleepStep || SLEEP_FIRST); did = true; } if (s.sleepNext > now) return done(did); const at = s.sleepNext; s.sleepNext += stepOf(s); when = at; late = sleepHour(at) || late; when = 0; did = true; continue; }
       const n = raid(s); if (n) { if (n.next > now + C.think + SLEEP_AHEAD) { n.next = now + C.answer; did = true; } if (n.next > now) return done(did); when = n.next; ownMove(); when = 0; own++; did = true; continue; }
       const a = s.act; if (!a) return done(did);
-      if (a.start > now + 1000) { const from = now - (a.kind === "hunt" ? a.done * a.step : 0); if (a.end) a.end -= a.start - from; a.start = from; did = true; } /* the clock was set back */
-      const step = a.kind === "road" ? a.start + (a.meets[0] ? a.meets[0].at : a.dur) - a.done : a.kind === "hunt" ? a.start + Math.min(a.n, Math.floor((now - a.start) / a.step)) * a.step : a.end;
+      if (a.start > now + 1000) { const from = now - (P.slotOf(a) ? a.done * a.step : 0); if (a.end) a.end -= a.start - from; a.start = from; did = true; } /* the clock was set back */
+      const step = a.kind === "road" ? a.start + (a.meets[0] ? a.meets[0].at : a.dur) - a.done : P.slotOf(a) ? a.start + Math.min(a.n, Math.floor((now - a.start) / a.step)) * a.step : a.end;
       const r = P.settle(s, now, d); if (!r) return did;
       when = step; tellStep(r); when = 0; return true;
     }
@@ -643,7 +653,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     if (!a) return false;
     if (P.onHold(h)) return P.free({...h, act:null});
     if (a.start > at + 1000) return true;
-    if (a.kind === "hunt") return at >= a.start + (a.done + 1) * a.step;
+    if (P.slotOf(a)) return at >= a.start + (a.done + 1) * a.step;
     return a.kind === "road" ? a.done + at - a.start >= (a.meets[0] ? a.meets[0].at : a.dur) : at >= a.end;
   }
   /* carries out one command. "hero" is changed in place: hand over a copy to keep the old one */
@@ -668,6 +678,6 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     } else if (!s.log.length) intro();
     settle(); finish(); return end(true, true);
   }
-  return {act, open, due, init, loc, gameHour, season, winter, daysLeft, wxTable, SEASONS, SHOP, sellPrice, REST_AT, REST_HEAL, hoursUntil, innPrice, restWhere, nap, napFull, huntTo, MEAL, raid, guests, inTown, shopAt, smithAt, healPrice, byFire, ACH, PREF_KEYS, COMMANDS:Object.keys(DO)};
+  return {act, open, due, init, loc, gameHour, season, winter, daysLeft, wxTable, SEASONS, SHOP, sellPrice, REST_AT, REST_HEAL, hoursUntil, innPrice, restWhere, nap, napFull, huntTo, brewGain, MEAL, raid, guests, inTown, shopAt, smithAt, healPrice, byFire, ACH, PREF_KEYS, COMMANDS:Object.keys(DO)};
 }
 if (typeof module === "object") module.exports = {makeWorld};

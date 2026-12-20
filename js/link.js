@@ -36,7 +36,7 @@ function beatClock(){
   if (napping()) napTick();
   if (WORLD.raid(s)) { const el = $("#selfLeft"); if (el) el.textContent = selfLeft(); }
   if (!a || P.onHold(s)) return;
-  if (!/^(work|hunt)$/.test(a.kind) && performance.now() >= WALK.until) heroWalkFor(Math.max(1, P.left(s, now)));
+  if (a.kind !== "work" && !working() && performance.now() >= WALK.until) heroWalkFor(Math.max(1, P.left(s, now)));
   const el = $("#actLeft"); if (el) el.textContent = actLeft(P.left(s, now));
 }
 setInterval(beatClock, 250);

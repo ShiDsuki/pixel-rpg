@@ -4,19 +4,19 @@
 
    s.record   the farthest frontier ever entered (0 = none yet); never goes down
    s.loc      where the hero stands: "camp", "road", "haven" (a settlement with a known fire) or a kind of place
-   s.place    the place being explored {id, kind, frontier, tries, found, open, done, story, host, help, den, fire, glade} or null
+   s.place    the place being explored {id, kind, frontier, tries, found, open, done, story, host, help, den, fire, and its grounds} or null
                 den  = the side dungeon here {id, seen, in, step, rooms, done}: rooms[step] is the next room
                 fire = the old hearth here {kind, name, met, known}
-                glade = the hunting ground here {seen, left, hold}: left = attempts it still bears, hold = the catch not yet in the bag {item: n}
+                glade, herbs = a ground for peaceful work, see GROUNDS {seen, left, hold}: left = attempts it still bears, hold = what is not yet in the bag {item: n}
    s.fires    hearths the lantern remembers {id, kind, name, frontier}; s.haven = the id of the one the hero is at
    s.signs    keepsakes {tag:1}
    s.act      the running timed action or null:
                 {kind:"explore"|"work"|"delve", what, start, end, p}        p = chance of finding the way, fixed at the start
                 {kind:"road", to:{n}|{camp}|{fire}, from, dur, done, start, meets}    start = null while a meeting holds the hero up
-                {kind:"hunt", n, done, step, got, start, end}       n attempts of "step" each; got = the catch so far (it lies in glade.hold)
+                {kind:"hunt"|"herbs", n, done, step, got, start, end}       n attempts of "step" each; got = the catch so far (it lies in the hold of the ground)
    s.ask      a choice that has to be made before anything else {id, ...} or null
    s.notes    places left behind, newest first; s.chest = things kept in the main camp */
-function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
+function makePath({R, B, PLACES, ASKS, DENS, HAVENS, GROUNDS = {}}){
   const KINDS = Object.keys(PLACES).filter(k => PLACES[k].wild);
   const E = B.path, inside = R.below, placeOf = s => PLACES[s.place.kind], denOf = s => DENS[s.place.den.id];
   const pickBy = (o, d) => { const a = Object.entries(o); let r = d.roll() * a.reduce((x, [, w]) => x + w, 0); for (const [k, w] of a) { r -= w; if (r < 0) return k; } return a[a.length - 1][0]; };
@@ -39,13 +39,16 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     if (p.story === "oven" && !(p.den && p.den.id === "cellar")) p.den = newDen("cellar", d);
     if (p.story === "captive" && !p.den) p.den = newDen("arsenal", d);
     for (const [k, w] of Object.entries(L.fire || {})) { const free = HAVENS[k].names.filter(x => !s.fires.some(f => f.name === x)); if (free.length && d.chance(w)) p.fire = {kind:k, name:d.pick(free), met:false, known:false}; }
-    if (L.glade && d.chance(L.glade)) p.glade = newGlade();
+    for (const g of SLOTS) if (L[g] && d.chance(L[g])) p[g] = newGround(g);
     s.loc = kind; s.mode = "explore"; s.lastFrontier = n; s.haven = 0;
     const first = n > s.record, lit = first && n % E.hearthEvery === 0 ? n : 0;
     if (first) s.record = n;
     return {type:"enter", kind, frontier:n, first, lit, fire:!!p.fire};
   }
-  const newGlade = () => ({seen:false, left:B.hunt.tries, hold:{}});
+  /* grounds: g is always a key of GROUNDS, its numbers are in B under the name of its action */
+  const SLOTS = Object.keys(GROUNDS), workOf = g => B[GROUNDS[g].act], slotOf = a => a && SLOTS.find(g => GROUNDS[g].act === a.kind) || null;
+  const newGround = g => ({seen:false, left:workOf(g).tries, hold:{}}), newGlade = () => newGround("glade");
+  const groundText = (g, kind) => ({...GROUNDS[g], ...(GROUNDS[g].kinds || {})[kind]});
   function newDen(id, d){
     const D = DENS[id], w = {foe:E.den.foe, loot:E.den.loot, trap:E.den.trap, lore:E.den.lore}, rooms = Array.from({length:d.rnd(...D.rooms)}, () => pickBy(w, d));
     if (!rooms.includes("foe")) rooms[0] = "foe";
@@ -56,7 +59,7 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
   /* the story of this place is over for the hero: only a note stays */
   function leave(s, how){
     const p = s.place; if (!p) return;
-    s.notes = [{kind:p.kind, frontier:p.frontier, tries:p.tries, found:p.found, open:p.open, done:Object.keys(p.done), den:p.den && p.den.seen ? {id:p.den.id, seen:true, done:p.den.done} : undefined, fire:p.fire && p.fire.met ? {name:p.fire.name, met:true, known:p.fire.known} : undefined, glade:p.glade && p.glade.seen ? {seen:true, left:p.glade.left} : undefined, how, day:s.stats && s.stats.days || 0}, ...(s.notes || [])].slice(0, B.path.notes);
+    s.notes = [{kind:p.kind, frontier:p.frontier, tries:p.tries, found:p.found, open:p.open, done:Object.keys(p.done), den:p.den && p.den.seen ? {id:p.den.id, seen:true, done:p.den.done} : undefined, fire:p.fire && p.fire.met ? {name:p.fire.name, met:true, known:p.fire.known} : undefined, ...Object.fromEntries(SLOTS.filter(g => p[g] && p[g].seen).map(g => [g, {seen:true, left:p[g].left}])), how, day:s.stats && s.stats.days || 0}, ...(s.notes || [])].slice(0, B.path.notes);
     s.place = null;
   }
 
@@ -123,29 +126,32 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     const x = {id:s.fires.reduce((a, y) => Math.max(a, y.id), 0) + 1, kind:f.kind, name:f.name, frontier:p.frontier}; s.fires.push(x); return x;
   }
   const haven = s => s.loc === "haven" && s.fires.find(f => f.id === s.haven) || null;
-  /* --- the hunting glade --- */
-  const gladeOf = s => s.place && !inside(s) && s.place.glade && s.place.glade.seen ? s.place.glade : null;
-  const held = s => Object.entries((s.place && s.place.glade || {}).hold || {});
-  /* how many things lie at the glade and will be lost with the place */
+  /* --- peaceful work at a ground: a hunt, herbs --- */
+  const groundOf = (s, g) => s.place && !inside(s) && s.place[g] && s.place[g].seen ? s.place[g] : null;
+  const grounds = s => SLOTS.filter(g => groundOf(s, g));
+  /* [thing, how many, where it lies] */
+  const held = s => SLOTS.flatMap(g => Object.entries((s.place && s.place[g] || {}).hold || {}).map(x => [...x, g]));
+  /* how many things lie at the grounds and will be lost with the place */
   const kept = s => held(s).reduce((a, x) => a + x[1], 0);
-  const canHunt = s => free(s) && !threat(s) && !!gladeOf(s) && s.place.glade.left > 0;
-  /* how long one may hunt here: what the stock allows, the last one is "until it is empty" */
-  const hunts = s => { const g = gladeOf(s); return g && g.left > 0 ? [...B.hunt.picks.filter(n => n < g.left), g.left] : []; };
-  function hunt(s, n, now){
-    if (!canHunt(s) || !hunts(s).includes(n)) return null;
-    const step = B.hunt.step / speed(s); return s.act = {kind:"hunt", n, done:0, got:0, step, start:now, end:now + n * step};
+  const canWork = (s, g) => free(s) && !threat(s) && !!groundOf(s, g) && s.place[g].left > 0;
+  /* how long one may work here: what the stock allows, the last one is "until it is empty" */
+  const spans = (s, g) => { const x = groundOf(s, g); return x && x.left > 0 ? [...workOf(g).picks.filter(n => n < x.left), x.left] : []; };
+  function work(s, g, n, now){
+    if (!SLOTS.includes(g) || !canWork(s, g) || !spans(s, g).includes(n)) return null;
+    const step = workOf(g).step / speed(s); return s.act = {kind:GROUNDS[g].act, n, done:0, got:0, step, start:now, end:now + n * step};
   }
+  const canHunt = s => canWork(s, "glade"), hunts = s => spans(s, "glade");
   /* every finished attempt is settled once, whether the game was open or not; it takes one from the stock even if it brings nothing */
   function attempts(s, now, d){
-    const a = s.act, g = s.place.glade, id = B.hunt.gives, from = a.done; let got = 0;
-    while (a.done < a.n && g.left > 0 && now >= a.start + (a.done + 1) * a.step) { a.done++; g.left--; if (d.chance(B.hunt.luck)) { got++; a.got++; g.hold[id] = (g.hold[id] || 0) + 1; } }
+    const a = s.act, slot = slotOf(a), g = s.place[slot], {gives:id, luck} = workOf(slot), from = a.done; let got = 0;
+    while (a.done < a.n && g.left > 0 && now >= a.start + (a.done + 1) * a.step) { a.done++; g.left--; if (luck >= 1 || d.chance(luck)) { got++; a.got++; g.hold[id] = (g.hold[id] || 0) + 1; } }
     if (a.done === from) return null;
     const over = a.done >= a.n || g.left <= 0; if (over) s.act = null;
-    return {type:"hunt", tries:a.done - from, got, done:a.done, n:a.n, all:a.got, over, empty:g.left <= 0};
+    return {type:"ground", slot, tries:a.done - from, got, done:a.done, n:a.n, all:a.got, over, empty:g.left <= 0};
   }
-  /* what was caught goes to the bag; what does not fit waits at the glade as it is */
+  /* what was caught goes to the bag; what does not fit waits at its ground as it is */
   function collect(s){
-    const out = {}; for (const [id, n] of held(s)) if (n > 0 && R.addItem(s, id, n)) { out[id] = n; delete s.place.glade.hold[id]; }
+    const out = {}; for (const [id, n, g] of held(s)) if (n > 0 && R.addItem(s, id, n)) { out[id] = (out[id] || 0) + n; delete s.place[g].hold[id]; }
     return out;
   }
   function cancel(s){
@@ -158,9 +164,9 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     const P = placeOf(s), p = s.place, n = p.frontier;
     /* the place's own story opens the first exploration; after that the events repeat and never run dry */
     if (p.story && !p.done[p.story] && !(p.open && P.gate && ASKS[p.story].gate)) { p.done[p.story] = 1; s.ask = {id:p.story}; return {type:"ask", id:p.story}; }
-    const {den, hearth, glade, ask, ...w} = E.events, more = asks(P.asks, n).filter(a => !p.done[a]);
+    const {den, hearth, ask, ...w} = E.events, more = asks(P.asks, n).filter(a => !p.done[a]);
     w.foe += s.time === 3 ? E.nightFoe : 0; w.item *= P.rich || 1;
-    if (p.den && !p.den.seen) w.den = den; if (p.fire && !p.fire.met) w.hearth = hearth; if (p.glade && !p.glade.seen) w.glade = glade; if (more.length) w.ask = ask;
+    if (p.den && !p.den.seen) w.den = den; if (p.fire && !p.fire.met) w.hearth = hearth; for (const g of SLOTS) { const k = w[g]; delete w[g]; if (p[g] && !p[g].seen) w[g] = k; } if (more.length) w.ask = ask;
     const type = pickBy(w, d);
     if (type === "foe") return {type, key:R.pickFoe(P.enemies, n, d)};
     if (type === "item") return {type, id:loot(n, d)};
@@ -168,7 +174,7 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     if (type === "trap") return trap(s, n, d);
     if (type === "den") { p.den.seen = true; s.ask = {id:"den_" + p.den.id}; return {type:"ask", id:s.ask.id}; }
     if (type === "hearth") { p.fire.met = true; s.ask = {id:"hearth_" + p.fire.kind}; return {type:"ask", id:s.ask.id}; }
-    if (type === "glade") { p.glade.seen = true; return {type}; }
+    if (SLOTS.includes(type)) { p[type].seen = true; return {type:"found", slot:type}; }
     if (type === "ask") { const id = d.pick(more); p.done[id] = 1; s.ask = {id}; return {type, id}; }
     return {type:"lore"};
   }
@@ -222,7 +228,7 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
       if (a.to.fire) { s.loc = "haven"; s.haven = a.to.fire; return {type:"haven"}; }
       return enter(s, a.to.n, d, s.record ? null : "meadow");
     }
-    if (a.kind === "hunt") return attempts(s, now, d);
+    if (slotOf(a)) return attempts(s, now, d);
     if (now < a.end) return null;
     s.act = null;
     if (a.kind === "work") {
@@ -297,6 +303,6 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS}){
     const x = s.chest[i]; if (!x || !R.addItem(s, x.id, x.n)) return false;
     s.chest.splice(i, 1); return true;
   }
-  return {KINDS, kinds, free, reach, hearths, hearthFor, enter, leave, threat, alarm, explore, ways, takeWay, toil, cancel, loot, inside, denOf, canDescend, descend, ascend, delve, won, hoard, canAskHosts, askHosts, learnFire, haven, options, roadBlock, setOut, onHold, walkOn, left, total, settle, news, openGate, answer, canGo, goOn, fall, store, fetch, newGlade, gladeOf, held, kept, canHunt, hunts, hunt, collect};
+  return {KINDS, kinds, free, reach, hearths, hearthFor, enter, leave, threat, alarm, explore, ways, takeWay, toil, cancel, loot, inside, denOf, canDescend, descend, ascend, delve, won, hoard, canAskHosts, askHosts, learnFire, haven, options, roadBlock, setOut, onHold, walkOn, left, total, settle, news, openGate, answer, canGo, goOn, fall, store, fetch, SLOTS, workOf, slotOf, newGround, newGlade, groundText, groundOf, grounds, held, kept, canWork, spans, work, canHunt, hunts, collect};
 }
 if (typeof module === "object") module.exports = {makePath};

@@ -52,7 +52,7 @@ function renderActions(){
     } else {
       /* as everywhere: the way on is on the top left and golden, the stop is to the right of it */
       h += BTN("breakcamp", "torch", "В дорогу", {cls:"primary"}) + BTN("rest", "moon", "Отдохнуть");
-      h += BTN("prep", "swords", "Подготовка") + BTN("reflect", "flame", "Задуматься", {dis:!!s.reflected}) + (count("raw_meat") ? BTN("cook", "fire", "Пожарить мясо", {cls:"wide", small:"есть " + count("raw_meat")}) : "");
+      h += BTN("prep", "swords", "Подготовка") + BTN("reflect", "flame", "Задуматься", {dis:!!s.reflected}) + cookButton();
     }
   } else if (s.ask) {
     h += P.options(s).map(o => BTN("answer:" + o.id, "chev", o.label, {cls:"wide ask", dis:!o.ok, small:[o.cost && o.cost + " зол.", o.small].filter(Boolean).join(" · ")})).join("");

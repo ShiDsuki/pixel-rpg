@@ -10,13 +10,16 @@ const BALANCE = {
     work:{bolt:15, sneak:30, poles:30, trail:30, bricks:40, kindle:40},   /* seconds */
     slip:{base:.6, careful:.15, dark:.1},                                 /* getting past an ambush unseen; dark = night or fog */
     road:{home:90, out:30, first:10, homeMeets:[1, 2], outMeets:[0, 1], foe:.6}, /* seconds of walking, meetings on the way */
-    events:{foe:.4, item:.18, coins:.14, trap:.05, lore:.23, den:.14, hearth:.16, glade:.16, ask:.07}, nightFoe:.08, /* the last four only while there is something left to meet */
+    events:{foe:.4, item:.18, coins:.14, trap:.05, lore:.23, den:.14, hearth:.16, glade:.16, herbs:.16, ask:.07}, nightFoe:.08, /* the last five only while there is something left to meet */
     again:.4,                 /* how readily the kind of place just left comes again */
     den:{foe:.5, loot:.25, trap:.1, lore:.15, fork:.5, chest:.6}, hoard:{items:2, coins:[18, 32]}, trick:.6,
   },
   /* a hunting glade: how many attempts it bears (its own, whoever hunts), real milliseconds of one, the chance of a catch,
      and the lengths on offer besides "until it is empty" (in attempts: a quarter of an hour, one, three, six hours) */
   hunt:{tries:12, step:300000, luck:.6, picks:[3, 12, 36, 72], gives:"raw_meat"},
+  /* every other peaceful work is told by the same words; luck 1 = a whole attempt always brings its piece */
+  herbs:{tries:6, step:300000, luck:1, picks:[3], gives:"herbs"},
+  brew:{id:"herbs", n:3, mana:10}, /* drunk at once by any fire: so many bundles for up to so much mana */
   loot:[                      /* from = first frontier where it can be found, w = how often */
     {id:"hp_potion", from:1, w:24}, {id:"mp_potion", from:1, w:14}, {id:"gloves", from:1, w:6}, {id:"boots", from:1, w:6}, {id:"bone_dagger", from:1, w:6},
     {id:"hunting_bow", from:1, w:5}, {id:"iron_sword", from:2, w:6}, {id:"iron_helm", from:3, w:6}, {id:"ice_scroll", from:3, w:4}, {id:"chainmail", from:6, w:5},

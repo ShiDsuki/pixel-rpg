@@ -9,7 +9,7 @@
             caught = [enemy, way id, text]: it may fail and end in a fight (chances are in balance.js), say = told at the start, done = [title, text] told when the way is open
             threat = [title, text]: after the first exploration nothing else can be done here until the way is chosen
    stories  one of them is chosen for every new place and opens its first exploration; asks = chance meetings later on
-   dens     side dungeons that may lie here: {id: chance}; fire = {kind of HAVENS: chance}; glade = the chance of a hunting glade */
+   dens     side dungeons that may lie here: {id: chance}; fire = {kind of HAVENS: chance}; glade, herbs = the chance of that ground, see GROUNDS */
 const PLACES = {
   camp:{key:"forest", name:"Главный лагерь", town:true, main:true, enemies:[],
     weather:{clear:3, overcast:3, rain:2, fog:1},
@@ -27,7 +27,7 @@ const PLACES = {
     lore:["Над лугом поёт жаворонок, будто никакой беды и не было.", "Трава примята: кто-то отдыхал здесь и ушёл до рассвета.", "Вы находите ручей и умываетесь. Вода холодная и сладкая.", "На камне выцарапана стрелка. Кто-то стёр её и нарисовал другую, в обратную сторону.",
       "Ветер меняется, и на миг пахнет дымом. Фонарь теплеет и снова остывает.", "Пугало поворачивает голову вслед за вами. Или показалось.", "Вы обходите луг по краю. Следы ваши собственные.", "В траве лежит детская свистулька из глины. Ещё свистит."]},
   village:{key:"town", name:"Деревня", wild:true, seconds:30, rich:1.2, going:"Обходите дворы", enemies:["rat", "rat", "bandit", "deserter"], stories:["villager", "headman", "oven"],
-    dens:{cellar:.5}, fire:{forge:.35},
+    dens:{cellar:.5}, fire:{forge:.35}, herbs:.6,
     gate:{todo:"Снять засов с ворот", shut:"Двор перед воротами закрыт на засов.", open:"Засов снят", short:"закрыт на засов"},
     ways:[{id:"rat", icon:"claw", label:"К старику", small:"крыса в амбаре", foe:"rat", need:"host", help:true, say:"Старик молча отпирает амбар и пропускает вас вперёд.", done:["Засов снят", "Старик выходит во двор, долго смотрит на крысу и крякает. «Ну, вот и поспим». Он гремит ключами, и тяжёлый засов ложится на землю. Двор открыт."]},
       {id:"bolt", icon:"chest", label:"Снять засов", work:"Снимаете засов", say:"Вы подходите к воротам двора и берётесь за брус.", done:["Засов снят", "Вы поднимаете плечом тяжёлый брус и сбрасываете его на землю. Ворота двора открываются со скрипом."]}],
@@ -64,7 +64,7 @@ const PLACES = {
     finds:["Под навесом", "У засидки на дереве", "В старом силке", "Возле коптильни", "В кустах у звериной тропы"],
     lore:["Старый охотник учит мальчишку снимать силок, не порвав его.", "На шесте сушится волчья шкура. Дыра от стрелы ровно под лопаткой.", "Собака обнюхивает ваши сапоги и решает, что вы свой.", "Вам показывают на небо: птицы идут низко, быть ненастью.",
       "У коптильни спорят, чья стрела была первой. Спорят давно и с удовольствием.", "На дереве настил из жердей. С него видно далеко, и везде лес.", "Кто-то вырезал на лавке зверей, которых встречал. Последний почти целиком из зубов."]},
-  swamp:{key:"swamp", tune:"forest", stub:"world/swamp", name:"Болото", wild:true, from:6, w:.8, seconds:40, rich:1.5, going:"Пробуете дорогу шестом", enemies:["ditch_slime", "ditch_slime", "wolf", "deserter", "reeds"], stories:["bogged", "lights"], asks:["lost_boot"],
+  swamp:{key:"swamp", tune:"forest", stub:"world/swamp", name:"Болото", wild:true, from:6, w:.8, seconds:40, rich:1.5, going:"Пробуете дорогу шестом", enemies:["ditch_slime", "ditch_slime", "wolf", "deserter", "reeds"], stories:["bogged", "lights"], asks:["lost_boot"], herbs:.7,
     gate:{todo:"Пройти через топь", shut:"Настил перед дорогой провалился, дальше топь.", open:"Через топь можно пройти", short:"мешает топь"},
     ways:[{id:"poles", icon:"axe", label:"Уложить жерди", work:"Укладываете жерди", say:"Рядом лежит сухой валежник. Вы выбираете жерди покрепче.", done:["Настил готов", "Жерди ложатся одна к другой. Вы проходите туда и обратно: держит."]}],
     weather:{overcast:4, fog:4, rain:3, clear:1},
@@ -75,7 +75,7 @@ const PLACES = {
     lore:["Выпь ухает так близко, что вы хватаетесь за оружие.", "На кочке стоят сапоги. Аккуратно, носками к воде.", "Пузыри поднимаются цепочкой и уходят к камышам.", "Вы срываете горсть клюквы. Кислая, зато руки перестают дрожать.",
       "Под водой видна мощёная дорога. Когда-то здесь было сухо.", "Огонёк над топью мигает. Вы решаете туда не ходить.", "Шест уходит в воду целиком. Вы возвращаетесь на прежнюю кочку.", "Кто-то развесил на ольхе рыбацкую сеть. Она давно пустая."]},
   fortress:{key:"fortress", tune:"forest", stub:"world/fortress", name:"Старая крепость", wild:true, from:10, w:.7, seconds:40, rich:1.6, going:"Обыскиваете развалины", enemies:["deserter", "deserter", "bandit", "loophole", "bolt"], stories:["captive", "banner"],
-    dens:{arsenal:.6},
+    dens:{arsenal:.6}, herbs:.4,
     gate:{todo:"Победить стража механизма", shut:"Мост держит механизм, а при механизме стоит страж.", open:"Страж повержен, механизм свободен", short:"дорогу держит страж"},
     ways:[{id:"guard", icon:"helm", label:"Выйти к стражу", small:"сильный враг", foe:"bridge", say:"Вы поднимаетесь к воротам. Рыцарь в ржавых латах снимает руку с рычага и берётся за меч.", done:["Механизм свободен", "Цепь идёт туго, но идёт. Мост опускается и замирает в двух локтях от земли. Этого хватит."]}],
     weather:{overcast:4, clear:2, rain:2, storm:2, fog:1},
@@ -86,7 +86,7 @@ const PLACES = {
     lore:["На стене нацарапаны дни. Счёт обрывается на сто сорок втором.", "В колодец падает камешек. Звука вы так и не дожидаетесь.", "В кузнице остался молот. Рукоять стёрта под чужую ладонь.", "Ворон сидит на бойнице и считает вас глазами.",
       "Вы находите список дозоров. Напротив последней ночи стоит одно имя.", "Ветер проходит сквозь бойницы и гудит, как рог.", "Кострище во дворе свежее. Крепость пуста не так давно, как хочет казаться."]},
   monastery:{key:"monastery", tune:"fields", stub:"world/monastery", name:"Монастырь", wild:true, from:14, w:.7, seconds:40, rich:1.6, going:"Обходите монастырские дворы", enemies:["grave", "grave", "ghoul", "deserter", "keener"], stories:["bellringer", "pilgrims"],
-    dens:{crypt:1}, fire:{abbey:.6},
+    dens:{crypt:1}, fire:{abbey:.6}, herbs:.7,
     gate:{todo:"Открыть выход через крипту", shut:"Выход через крипту заложен камнем.", open:"Выход через крипту открыт", short:"выход заложен"},
     ways:[{id:"bricks", icon:"axe", label:"Разобрать кладку", work:"Разбираете кладку", say:"Вы находите лом и начинаете с верхнего камня.", done:["Кладка разобрана", "Последний камень уходит внутрь, и из пролома тянет сухим воздухом. Выход открыт."]}],
     weather:{overcast:3, fog:3, clear:2, rain:2},
@@ -129,10 +129,25 @@ const HAVENS = {
   abbey:{haven:true, key:"monastery", tune:"fields", stub:"world/monastery", names:["Монастырь у брода", "Обитель на холме", "Монастырь за яблоневым садом"], about:"Ночлег и лазарет: раны лечат за небольшую плату.", heal:8, shop:{mp_potion:12, hp_potion:14, bandage:5, roast_meat:8}, weather:{overcast:3, fog:2, clear:3, rain:2},
     enter:"Звонарь машет вам с колокольни. У ворот пахнет яблоками и воском.", talk:["Лекарь советует не бить того, кто поднял щит. «Подождите. Руки у всех устают».", "Монах показывает книгу: список тех, кто поднёс к здешнему очагу свой уголёк. В конце оставлена строка.", "«Голоса звонницы бояться не надо, — говорит звонарь. — Надо перебить, пока она набирает воздух»."]},
 };
-/* grounds found while exploring: the stock belongs to this very place, the numbers are in balance.js (hunt) */
+/* grounds found while exploring: the stock belongs to this very place. The key is the field of s.place where the ground lies and of PLACES where
+   its chance is; act = the kind of the timed action and the key of its numbers in balance.js; kinds = other words for a certain kind of place.
+   go = the button, spent = said on it when nothing is left, of, sum, hit, miss = how an attempt is told, over = it has ended,
+   where, lost = where the rest lies and lay, stay = what a full bag means */
 const GROUNDS = {
-  glade:{name:"Охотничья поляна", found:"За кустами открывается тихая поляна. Трава примята, на глине свежие следы: сюда ходит дичь.",
-    start:"Вы устраиваетесь с подветренной стороны, ставите силки и ждёте.", go:"Охота", empty:"Следы старые, силки пусты. Дичь отсюда ушла."},
+  glade:{act:"hunt", icon:"claw", name:"Охотничья поляна", found:"За кустами открывается тихая поляна. Трава примята, на глине свежие следы: сюда ходит дичь.",
+    start:"Вы устраиваетесь с подветренной стороны, ставите силки и ждёте.", go:"Охота", empty:"Следы старые, силки пусты. Дичь отсюда ушла.",
+    spent:"дичь ушла", of:"охоты", sum:"Добыто мяса", hit:"добыча есть, кусок мяса.", miss:["следы увели в чащу и пропали.", "дичь почуяла вас раньше.", "силки пусты."], over:"Охота окончена", bare:"Поляна опустела", short:"Мясо",
+    where:"на поляне", lost:"На покинутой поляне", stay:"Добыча останется на поляне. Если вы покинете это место или потерпите поражение, она будет утрачена."},
+  herbs:{act:"herbs", icon:"heal", name:"Душистые травы", found:"Среди бурьяна поднимаются душистые травы.",
+    start:"Вы опускаетесь на колени и бережно срезаете первый стебель.", go:"Сбор трав", empty:"Вы связываете последний пучок. Здесь больше нечего собирать.",
+    spent:"всё собрано", of:"сбора", sum:"Собрано пучков", hit:"пучок трав собран.", miss:["сырые стебли не годятся."], over:"Сбор окончен", bare:"Травы собраны", short:"Травы",
+    where:"здесь", lost:"В покинутом месте", stay:"Травы останутся здесь. Если вы покинете это место или потерпите поражение, они будут утрачены.",
+    kinds:{
+      village:{name:"Заросший огород", where:"на огороде", lost:"На покинутом огороде", found:"За плетнём уцелела грядка. Травы ещё пахнут, стоит растереть листок."},
+      swamp:{name:"Сухая грива", where:"на гриве", lost:"На покинутой гриве", found:"Посреди топи поднимается узкая полоса сухой земли. На ней густо растут душистые травы."},
+      fortress:{name:"Двор лекаря", where:"во дворе лекаря", lost:"В покинутом дворе лекаря", found:"За развалинами лазарета каменные бортики удержали землю. Между ними зеленеют побеги."},
+      monastery:{name:"Аптекарский сад", where:"в саду", lost:"В покинутом саду", found:"Среди крапивы ещё можно различить старые грядки. В нескольких рядах уцелели душистые травы."},
+    }},
 };
 /* small keepsakes: nothing to wear or sell, but somebody on the road will know them */
 const SIGNS = {

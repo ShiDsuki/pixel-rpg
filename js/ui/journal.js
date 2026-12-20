@@ -157,7 +157,7 @@ function inkPortrait(c){
 /* --- places: where the hero stands now and what is left behind --- */
 function placeRows(p){
   const L = PLACES[p.kind], mark = (ok, t) => `<div class="goal"><span>${t}</span><b>${ok ? "✓" : "—"}</b></div>`;
-  return mark(p.found, p.found ? "Путь дальше найден" : "Найти путь дальше") + (L.gate ? mark(p.open, p.open ? L.gate.open : L.gate.todo) : "") + (p.den && p.den.seen ? mark(p.den.done, `${DENS[p.den.id].name}${p.den.done ? ": пройдено" : ""}`) : "") + (p.fire && p.fire.met ? mark(p.fire.known, p.fire.known ? "Огонь запомнен: " + p.fire.name : "Старый очаг") : "") + (p.glade && p.glade.seen ? `<div class="goal"><span>${GROUNDS.glade.name}${p.glade.left ? "" : ": дичь ушла"}</span><b>${p.glade.left} из ${BALANCE.hunt.tries}</b></div>` : "");
+  return mark(p.found, p.found ? "Путь дальше найден" : "Найти путь дальше") + (L.gate ? mark(p.open, p.open ? L.gate.open : L.gate.todo) : "") + (p.den && p.den.seen ? mark(p.den.done, `${DENS[p.den.id].name}${p.den.done ? ": пройдено" : ""}`) : "") + (p.fire && p.fire.met ? mark(p.fire.known, p.fire.known ? "Огонь запомнен: " + p.fire.name : "Старый очаг") : "") + P.SLOTS.filter(g => p[g] && p[g].seen).map(g => { const T = P.groundText(g, p.kind); return `<div class="goal"><span>${T.name}${p[g].left ? "" : ": " + T.spent}</span><b>${p[g].left} из ${P.workOf(g).tries}</b></div>`; }).join("");
 }
 function pageMap(){
   const s = state, p = s.place, list = (p ? [{id:"now", p}] : []).concat((s.notes || []).map((n, i) => ({id:"n" + i, p:n, past:true})));
