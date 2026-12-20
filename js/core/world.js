@@ -300,6 +300,8 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     s.gold += gold; s.mode = home ? "camp" : "explore"; s.enemy = null; s.defending = false; s.owes = false; fx("foeDead"); snd("win");
     questProgress("kill", e.key); s.kills[e.key] = (s.kills[e.key] || 0) + 1; s.stats.kills++; s.stats.gold += gold; haptic("good");
     if (d.chance(drop)) { const id = P.loot(e.frontier, d); if (R.addItem(s, id)) { say("loot", `Вы находите: ${IREF(id)}.`); snd("loot"); } else say("warn", `Сумка полна — ${IREF(id)} остаётся лежать.`); }
+    /* what its own nature gives: a list of [thing, chance], each rolled apart and only after the common loot, so it never takes the last free cell from it */
+    for (const [id, p] of ENEMIES[e.key].spoils || []) if (d.chance(p)) { if (R.addItem(s, id)) { say("loot", `С туши: ${IREF(id)} ×1.`); snd("loot"); } else say("warn", `Вы не смогли забрать: ${IREF(id)} ×1. Сумка полна.`); }
     gainXp(xp); tellLearned(learned);
     const sign = ENEMIES[e.key].sign; if (sign && !s.signs[sign[0]]) { s.signs[sign[0]] = 1; say("loot", sign[1]); }
     const r = P.won(s, e.errand, d); if (r) { if (r.done) tellDone(r.done); if (r.hoard) tellHoard(r.hoard); }
