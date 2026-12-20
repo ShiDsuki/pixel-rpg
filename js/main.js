@@ -12,6 +12,11 @@ $("#actions").addEventListener("click", e => {
   if (!/^(attack|guard|tech:)/.test(a)) snd("click");
   press(a);
 });
+$("#pouchBox").addEventListener("click", e => { const b = e.target.closest("[data-pouch]"); if (b) showPouch(+b.dataset.pouch); });
+$("#bagTabs").addEventListener("click", e => {
+  const t = e.target.closest("[data-bag]"); if (t) { bagRes = t.dataset.bag === "1"; snd("click"); return renderBag(); }
+  const b = e.target.closest("[data-sort]"); if (b && !b.disabled && !busy) send({k:"sort"});
+});
 $("#cells").addEventListener("click", e => { const c = e.target.closest("[data-inv]"); if (c) showInvItem(+c.dataset.inv); });
 $("#stageHead").addEventListener("click", e => { if (e.target.closest("[data-prep]")) { snd("click"); showPrep(); } });
 $("#figure").addEventListener("click", showLook);

@@ -2,9 +2,9 @@
 /* ================= the road on this screen: what is under way and the buttons of a place ================= */
 const secs = ms => Math.max(1, Math.ceil(ms / 1000)) + " с";
 function whereLine(s = state){
-  if (P.inside(s)) return `рубеж ${s.place.frontier} · ${P.denOf(s).under}`;
-  if (s.place) return `рубеж ${s.place.frontier} · рекорд ${s.record}`;
-  return s.record ? `рекорд: рубеж ${s.record}` : "путь ещё не начат";
+  if (P.inside(s)) return `верста ${s.place.frontier} · ${P.denOf(s).under}`;
+  if (s.place) return `верста ${s.place.frontier} · открыто до ${s.record}`;
+  return s.record ? `открыто до версты ${s.record}` : "путь ещё не начат";
 }
 
 /* --- asleep by the fire in the wild: how long is left and what the next hour brings --- */
@@ -14,7 +14,7 @@ const tries = n => n + " " + plural(n, "попытка", "попытки", "по
 const napping = () => state.mode === "camp" && !!state.sleeping;
 const napLeft = () => state.sleepNext - clock() + (state.sleeping - 1) * (state.sleepStep || 0);
 function napNext(){
-  const n = WORLD.nap(state, 1), hp = n.hp - state.hp, mp = n.mp - state.mp, gain = [hp > 0 && "+" + hp + " ОЗ", mp > 0 && "+" + mp + " маны"].filter(Boolean).join(", ");
+  const n = WORLD.nap(state, 1), hp = n.hp - state.hp, mp = n.mp - state.mp, gain = [hp > 0 && "+" + hp + " здоровья", mp > 0 && "+" + mp + " маны"].filter(Boolean).join(", ");
   return (gain || "Следующий час") + " через " + secs(state.sleepNext - clock());
 }
 const napHTML = () => `<div class="trip nap">${icon("moon")}<span><b id="napLeft">Сон · ещё ${mins(napLeft())}</b><small id="napNext">${napNext()}</small></span></div>`;
@@ -24,11 +24,13 @@ function napTick(){ const a = $("#napLeft"), b = $("#napNext"); if (a) a.textCon
 /* the ground the hero works at now, with the words for this kind of place */
 const groundWords = g => P.groundText(g, state.place && state.place.kind), working = () => { const g = P.slotOf(state.act); return g && groundWords(g); };
 const actLeft = ms => working() ? working().go + " · ещё " + (ms > 600000 ? Math.ceil(ms / 60000) + " мин" : mins(ms)) : secs(ms);
+/* the filled share of the bar comes from the clock, in 30 steps: a CSS animation would start over each time the hidden buttons come back */
+const tripShare = (left, all) => Math.floor(30 * Math.min(1, Math.max(0, 1 - left / all))) / 30;
 function actHTML(){
   const s = state, a = s.act, all = P.total(s), left = P.left(s, clock()), at = working();
   if (at) return `<div class="trip nap hunt">${icon(at.icon)}<span><b id="actLeft">${actLeft(left)}</b><small>Завершено ${a.done} из ${a.n} · ${at.short} ×${a.got}</small></span></div>` + BTN("stop", at.icon, "Прервать и забрать", {cls:"wide"});
-  const name = a.kind === "work" ? (a.what === "kindle" ? "Разжигаете старую печь" : PLACES[s.place.kind].ways.find(w => w.id === a.what).work) + "…" : a.kind !== "road" ? loc().going + "…" : a.to.camp ? "Дорога к главному огню" : a.to.fire ? "Дорога: " + s.fires.find(f => f.id === a.to.fire).name : `Дорога к рубежу ${a.to.n}`;
-  const h = `<div class="trip wide" style="--trip-dur:${all}ms;--trip-delay:${-(all - left)}ms">${icon(a.kind === "work" ? "chest" : "torch")}<span>${name}</span><b id="actLeft">${secs(left)}</b></div>`;
+  const name = a.kind === "work" ? (a.what === "kindle" ? "Разжигаете старую печь" : PLACES[s.place.kind].ways.find(w => w.id === a.what).work) + "…" : a.kind !== "road" ? loc().going + "…" : a.to.camp ? "Дорога к главному огню" : a.to.fire ? "Дорога: " + s.fires.find(f => f.id === a.to.fire).name : `Дорога к версте ${a.to.n}`;
+  const h = `<div class="trip wide" style="--trip:${tripShare(left, all)}">${icon(a.kind === "work" ? "chest" : "torch")}<span>${name}</span><b id="actLeft">${secs(left)}</b></div>`;
   return a.kind === "road" ? h : h + BTN("stop", "tent", "Остановиться", {cls:"wide"});
 }
 function campHTML(){
@@ -48,7 +50,7 @@ function havenHTML(){
 function denHTML(){
   const q = state.place.den, L = loc();
   return (q.done ? "" : BTN("delve", "torch", "Идти глубже", {cls:"primary tight timed", small:L.seconds + " с"}) + BTN("camp", "tent", "Привал")) + BTN("ascend", "chev", "Подняться наверх", {cls:"wide" + (q.done ? " primary" : "")})
-    + `<div class="chips way-note">${q.done ? "Здесь всё осмотрено" : q.step ? `Пройдено: ${q.step}. Дорогу дальше по рубежам здесь не ищут` : "Дорогу дальше по рубежам здесь не ищут"}</div>`;
+    + `<div class="chips way-note">${q.done ? "Здесь всё осмотрено" : q.step ? `Пройдено: ${q.step}. Дорогу к новым вёрстам здесь не ищут` : "Дорогу к новым вёрстам здесь не ищут"}</div>`;
 }
 function placeHTML(){
   const s = state, p = s.place, L = loc(); if (!p) return ""; if (P.inside(s)) return denHTML();
@@ -63,13 +65,13 @@ function placeHTML(){
   if (P.threat(s)) return more.map(([k, ic, t, o], i) => BTN(k, ic, t, {...o, cls:"way" + (i ? "" : " primary")})).join("") + works.map(([k, g]) => BTN(k, g.icon, g.go, {cls:"way wide", small:"сначала разберитесь с засадой", dis:true})).join("") + `<div class="chips way-note">Впереди засада: исследовать и отдыхать пока нельзя</div>`;
   let h = BTN("explore", "torch", "Исследовать", {cls:"tight timed" + (p.found && p.open ? "" : " primary"), small:L.seconds + " с"}) + BTN("camp", "tent", "Привал");
   h += more.map(([k, ic, t, o], i) => BTN(k, ic, t, {...o, cls:"way" + (more.length % 2 && i === more.length - 1 ? " wide" : "")})).join("");
-  if (p.found) h += BTN("onward", "map", "Путь дальше", {cls:"wide" + (p.open ? " primary" : ""), small:p.open ? "рубеж " + (p.frontier + 1) : G.short});
+  if (p.found) h += BTN("onward", "map", "Путь дальше", {cls:"wide" + (p.open ? " primary" : ""), small:p.open ? "верста " + (p.frontier + 1) : G.short});
   else h += `<div class="chips way-note">Путь дальше ещё не найден${G && p.open ? `. ${G.open}` : ""}</div>`;
   return h;
 }
 function leaveNote(p){
   const rest = [!p.found ? "путь дальше не найден" : "путь дальше найден", L_GATE(p), p.den && p.den.seen && !p.den.done && "подземелье не пройдено", p.fire && p.fire.met && !p.fire.known && "старый очаг не запомнен", ...P.grounds(state).map(g => p[g].left && `${low(groundWords(g).go)}: осталось ${p[g].left}`)].filter(Boolean);
-  return `<p class="note">Позади останется: ${PLACES[p.kind].name.toLowerCase()}, рубеж ${p.frontier} (${rest.join(", ")}). Вернуться именно в это место будет нельзя, для рубежа найдётся другое.</p>${keptNote()}`;
+  return `<p class="note">Позади останется: ${PLACES[p.kind].name.toLowerCase()}, верста ${p.frontier} (${rest.join(", ")}). Вернуться именно в это место будет нельзя, для этой версты найдётся другое.</p>${keptNote()}`;
 }
 /* what did not fit the bag lies at its ground and stays there */
 const one = n => n % 10 === 1 && n % 100 !== 11, pieces = (id, n) => n + " " + plural(n, ...ITEMS[id].unit), Cap = x => x[0].toUpperCase() + x.slice(1);
@@ -80,7 +82,7 @@ const low = t => t[0].toLowerCase() + t.slice(1), L_GATE = p => { const G = PLAC
 const untilHour = n => { const x = WORLD.huntTo(state, n); return "до " + hhmm(x.hour) + (x.days === 1 ? " завтра" : x.days ? ` через ${x.days} ${plural(x.days, "день", "дня", "дней")}` : ""); };
 const ROW = (attr, left, right, dis) => `<button class="btn hunt-row" ${attr}${dis ? " disabled" : ""}><span>${left}</span><b>${right}</b></button>`;
 const WORK_TEXT = {
-  glade:(H, g, step) => [`${loc().name} · осталось ${tries(g.left)} из ${H.tries}`, `<p>Попытка длится ${long(step)}. Шанс добыть кусок мяса — ${Math.round(H.luck * 100)}%. Даже пустая попытка расходует запас.</p><p class="note">Здесь безопасно. Можно закрыть игру или прервать охоту и забрать добычу за полные попытки.</p>`],
+  glade:(H, g, step) => [`${loc().name} · осталось ${tries(g.left)} из ${H.tries}`, `<p>Попытка длится ${long(step)}. Шанс добыть кусок мяса — ${Math.round(H.luck * 100)}%. Даже пустая попытка расходует запас.</p><p class="note">Здесь безопасно. Можно закрыть игру или прервать охоту и забрать добычу за полные попытки. Но бой в этом месте распугает часть дичи.</p>`],
   herbs:(H, g, step) => [loc().name, `<p>Осталось ${g.left} из ${H.tries} попыток. За ${long(step).replace(/мин$/, "минут")} вы соберёте 1 пучок.</p><p>На отвар нужно ${BALANCE.brew.n} пучка. В сумке ${count(H.gives) ? "уже " + count(H.gives) : "пока нет"}.</p><p class="note">Здесь безопасно. Сбор продолжится при закрытой игре.</p>`],
 };
 const WORK_SPAN = {
@@ -90,7 +92,7 @@ const WORK_SPAN = {
 function showWork(g){
   const s = state, x = P.groundOf(s, g); if (!x || !P.canWork(s, g)) return; const H = P.workOf(g), T = groundWords(g), step = H.step / (s.test && s.test.speed || 1), list = P.spans(s, g), [kind, text] = WORK_TEXT[g](H, x, step);
   const rows = list.map((n, i) => ROW(`data-work="${n}"`, `${WORK_SPAN[g](n, i === list.length - 1)} · ${untilHour(n)}`, long(n * step))).join("");
-  openSheet(sheetHead(T.icon, kind, T.name) + text + (s.inv.length >= BALANCE.bag && !count(H.gives) ? `<p class="warn">Сумка полна. ${T.stay}</p>` : "") + rows, [], ev => {
+  openSheet(sheetHead(T.icon, kind, T.name) + text + (!R.room(s, H.gives) ? `<p class="warn">В сумке нет места для ресурсов. ${T.stay}</p>` : "") + rows, [], ev => {
     const b = ev.target.closest("[data-work]"); if (!b) return false;
     closeSheet(); send({k:"work", at:g, n:+b.dataset.work}); return true;
   });
@@ -125,7 +127,7 @@ Object.assign(ACTIONS, {
   ...Object.fromEntries(P.SLOTS.map(g => [GROUNDS[g].act, () => showWork(g)])), cook:() => showCook(),
   onward(){
     const p = state.place; if (!p || !p.found) return;
-    if (!p.open) return openSheet(sheetHead("map", `${loc().name} · рубеж ${p.frontier}`, "Путь дальше") + `<p>${loc().way}</p><p class="note">${loc().gate.shut}</p><p>Что можно сделать: ${P.ways(state).map(w => low(w.label)).join(", ") || "осмотреться"}${p.den && PLACES[p.kind].dens && DENS[p.den.id].opens && !p.den.done ? ". Говорят, помочь может и тот, кто стучит внизу" : ""}.</p>`, []);
+    if (!p.open) return openSheet(sheetHead("map", `${loc().name} · верста ${p.frontier}`, "Путь дальше") + `<p>${loc().way}</p><p class="note">${loc().gate.shut}</p><p>Что можно сделать: ${P.ways(state).map(w => low(w.label)).join(", ") || "осмотреться"}${p.den && PLACES[p.kind].dens && DENS[p.den.id].opens && !p.den.done ? ". Говорят, помочь может и тот, кто стучит внизу" : ""}.</p>`, []);
     send({k:"onward", ...leftBehind()}); /* already confirmed, see commandGuard in ui/mobile.js */
   },
 });

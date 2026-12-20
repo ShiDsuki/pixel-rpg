@@ -10,10 +10,19 @@ function renderSheet(){
   $("#slotsL").innerHTML = LEFT.map(slotHTML).join("");
   $("#slotsR").innerHTML = RIGHT.map(slotHTML).join("");
   renderDoll();
+  renderBag();
+}
+/* the pouch, the two parts of the bag and the cells of the one that is open */
+let bagRes = false;
+function renderBag(){
+  const s = state, locked = s.mode === "combat" || s.mode === "dead";
+  $("#pouchBox").innerHTML = `<div class="pouch-head"><b>Подсумок</b><small>зелья для боя</small></div><div class="pouch-cells">${R.pouch(s).map((id, i) => { const it = id && ITEMS[id], n = it ? R.atHand(s, id) : 0; return `<button class="cell${it ? " has" : ""}${it && !n ? " out" : ""}" data-pouch="${i}" aria-label="Место ${i + 1}: ${it ? it.name + ", " + n + " шт." : "пусто"}">${it ? `<span class="t-${it.tone}">${itemIcon(it)}</span><span class="cnt">${n}</span>` : `<span class="plus">+</span>`}</button>`; }).join("")}</div><p class="note">В бою можно пить только эти зелья. Первое всегда под рукой.</p>`;
+  $("#bagTabs").innerHTML = [false, true].map(r => `<button class="btn${r === bagRes ? " on" : ""}" data-bag="${r ? 1 : 0}" aria-pressed="${r === bagRes}"><span>${r ? "Ресурсы" : "Вещи"} ${R.cells(s, r)}/${R.cap(r)}</span></button>`).join("") + `<button class="btn" data-sort${locked || s.inv.length < 2 ? " disabled" : ""}><span>Сортировать</span></button>`;
+  const list = s.inv.map((x, i) => [x, i, R.loose(s, x)]).filter(([x, , n]) => n > 0 && R.isRes(x.id) === bagRes);
   let h = "";
-  for (let i = 0; i < Math.max(BALANCE.bag,state.inv.length); i++) {
-    const x = state.inv[i];
-    if (x) { const it = ITEMS[x.id]; h += `<button class="cell has${x.fresh ? " new" : ""}" data-inv="${i}" aria-label="${it.name}${x.n > 1 ? ", " + x.n + " шт." : ""}"><span class="t-${it.tone}">${itemIcon(it)}</span>${it.stack ? `<span class="cnt">${x.n}</span>` : ""}</button>`; if (state.view === "sheet" && heroTab === "kit") delete x.fresh; }
+  for (let k = 0; k < Math.max(R.cap(bagRes), list.length); k++) {
+    const [x, i, n] = list[k] || [];
+    if (x) { const it = ITEMS[x.id]; h += `<button class="cell has${x.fresh ? " new" : ""}" data-inv="${i}" aria-label="${it.name}${n > 1 ? ", " + n + " шт." : ""}"><span class="t-${it.tone}">${itemIcon(it)}</span>${it.stack ? `<span class="cnt">${n}</span>` : ""}</button>`; if (state.view === "sheet" && heroTab === "kit") delete x.fresh; }
     else h += `<div class="cell"></div>`;
   }
   $("#cells").innerHTML = h;
@@ -52,7 +61,7 @@ function renderActions(){
     } else {
       /* as everywhere: the way on is on the top left and golden, the stop is to the right of it */
       h += BTN("breakcamp", "torch", "В дорогу", {cls:"primary"}) + BTN("rest", "moon", "Отдохнуть");
-      h += BTN("prep", "swords", "Подготовка") + BTN("reflect", "flame", "Задуматься", {dis:!!s.reflected}) + cookButton();
+      h += BTN("prep", "swords", "Подготовка") + BTN("reflect", "flame", "Поразмыслить", {dis:!!s.reflected}) + cookButton();
     }
   } else if (s.ask) {
     h += P.options(s).map(o => BTN("answer:" + o.id, "chev", o.label, {cls:"wide ask", dis:!o.ok, small:[o.cost && o.cost + " зол.", o.small].filter(Boolean).join(" · ")})).join("");

@@ -1,7 +1,7 @@
 "use strict";
 /* UI state is local. Actions still go through press/send and the standard world. */
 let heroTab = "kit", lastMode = "", lastAsk = "", lastAction = "", lastSleep = false;
-const heroPages = {kit:"Вещи", tech:"Приёмы", skills:"Навыки", sets:"Наборы"};
+const heroPages = {kit:"Вещи", tech:"Умения", skills:"Навыки", sets:"Комплекты"};
 const pathLabel = () => state.mode === "combat" ? "Бой" : state.sleeping ? "Сон" : state.mode === "camp" ? "Привал" : "Путь";
 function goPath(){
   closeSheet();
@@ -24,7 +24,6 @@ function mobileHero(){
   $("#kit").hidden = !bag;
   const prep = $("#prepBody"); prep.hidden = bag;
   $("#heroStats").innerHTML = '<div><b>'+esc(s.name)+'</b><small>Опыт '+s.xp+' / '+xpNext()+'</small></div><strong>'+icon("swords")+'Атака '+atk()+'</strong><strong>'+icon("shield")+'Защита '+def()+'</strong>';
-  $("#invTitle").textContent = "Сумка · " + s.inv.length + " / " + BALANCE.bag;
   if (bag) return;
   /* a redraw must not wipe the name the player is typing */
   if (prep.dataset.tab === heroTab && prep.contains(document.activeElement) && document.activeElement.matches("[data-name]")) return;
@@ -136,7 +135,7 @@ function commandGuard(e){
     else confirmExit(a,"Остановиться?", "Текущее действие закончится без результата.","Прервать");
   } else if (a==="onward" && P.canGo(state)){
     e.stopImmediatePropagation();
-    confirmExit(a,"Покинуть место?", "На рубеже "+(state.place.frontier+1)+" откроется новое место. Вернуться именно сюда уже не получится.</p>"+keptNote()+"<p>",P.kept(state) ? leaveLabel() : "Дальше");
+    confirmExit(a,"Покинуть место?", "На версте "+(state.place.frontier+1)+" откроется новое место. Вернуться именно сюда уже не получится.</p>"+keptNote()+"<p>",P.kept(state) ? leaveLabel() : "Дальше");
   }
 }
 function mobileLayout(){
@@ -214,7 +213,7 @@ function mobileBook(){
   $("#app").inert=true;
   mobileNav();
   const root=$("#bookOv .book");
-  const labels={quests:"Задачи",beasts:"Враги",map:"Места",skills:"Умения",notes:"Записи"};
+  const labels={quests:"Задачи",beasts:"Враги",map:"Места",skills:"Изучено",notes:"Записи"};
   root.querySelectorAll(".ribbon").forEach(b=>{if(!b.querySelector("span")) b.insertAdjacentHTML("beforeend","<span>"+labels[b.dataset.jtab]+"</span>");});
   if(BOOK.tab!=="beasts")return;
   const unseen=[...root.querySelectorAll(".pages .jrow.unk")];

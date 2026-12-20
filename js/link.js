@@ -37,7 +37,8 @@ function beatClock(){
   if (WORLD.raid(s)) { const el = $("#selfLeft"); if (el) el.textContent = selfLeft(); }
   if (!a || P.onHold(s)) return;
   if (a.kind !== "work" && !working() && performance.now() >= WALK.until) heroWalkFor(Math.max(1, P.left(s, now)));
-  const el = $("#actLeft"); if (el) el.textContent = actLeft(P.left(s, now));
+  const el = $("#actLeft"), bar = el && el.closest(".trip"); if (el) el.textContent = actLeft(P.left(s, now));
+  if (bar) bar.style.setProperty("--trip", tripShare(P.left(s, now), P.total(s)));
 }
 setInterval(beatClock, 250);
 setInterval(() => { if (state.restUntil && !busy) renderArena(); }, 20000);

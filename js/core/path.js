@@ -140,6 +140,11 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS, GROUNDS = {}}){
     if (!SLOTS.includes(g) || !canWork(s, g) || !spans(s, g).includes(n)) return null;
     const step = workOf(g).step / speed(s); return s.act = {kind:GROUNDS[g].act, n, done:0, got:0, step, start:now, end:now + n * step};
   }
+  /* the noise of a fight in the open drives part of the game away; herbs do not run */
+  function scare(s){
+    const g = groundOf(s, "glade"); if (!g || g.left <= 0 || s.act) return null;
+    const n = Math.min(g.left, B.hunt.scare); g.left -= n; return {n, left:g.left};
+  }
   const canHunt = s => canWork(s, "glade"), hunts = s => spans(s, "glade");
   /* every finished attempt is settled once, whether the game was open or not; it takes one from the stock even if it brings nothing */
   function attempts(s, now, d){
@@ -257,7 +262,7 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS, GROUNDS = {}}){
   /* what can be answered now: options nobody could know about are left out, those the hero cannot afford say so */
   function options(s){
     return s.ask ? ASKS[s.ask.id].options.filter(o => meets(s, o[3] || {}) || /^item/.test((o[3] || {}).need || "")).map(([id, label, small, fx = {}]) => {
-      const cost = fx.pay ? price(s, fx.pay, askN(s)) : fx.buy ? fx.buy.price : 0, room = !fx.buy || s.inv.length < B.bag || R.stacks(fx.buy.id) && R.count(s, fx.buy.id) > 0;
+      const cost = fx.pay ? price(s, fx.pay, askN(s)) : fx.buy ? fx.buy.price : 0, room = !fx.buy || R.room(s, fx.buy.id);
       return {id, label, small, cost, ok:meets(s, fx) && s.gold >= cost && room, fx};
     }) : [];
   }
@@ -297,12 +302,12 @@ function makePath({R, B, PLACES, ASKS, DENS, HAVENS, GROUNDS = {}}){
   function store(s, i){
     const x = s.inv[i]; if (!x) return false;
     const same = s.chest.find(y => y.id === x.id && R.stacks(x.id)); if (!same && s.chest.length >= B.chest) return false;
-    s.inv.splice(i, 1); if (same) same.n += x.n; else s.chest.push({id:x.id, n:x.n}); return true;
+    const n = x.n; s.inv.splice(i, 1); if (same) same.n += n; else s.chest.push({id:x.id, n}); return true;
   }
   function fetch(s, i){
     const x = s.chest[i]; if (!x || !R.addItem(s, x.id, x.n)) return false;
     s.chest.splice(i, 1); return true;
   }
-  return {KINDS, kinds, free, reach, hearths, hearthFor, enter, leave, threat, alarm, explore, ways, takeWay, toil, cancel, loot, inside, denOf, canDescend, descend, ascend, delve, won, hoard, canAskHosts, askHosts, learnFire, haven, options, roadBlock, setOut, onHold, walkOn, left, total, settle, news, openGate, answer, canGo, goOn, fall, store, fetch, SLOTS, workOf, slotOf, newGround, newGlade, groundText, groundOf, grounds, held, kept, canWork, spans, work, canHunt, hunts, collect};
+  return {scare, KINDS, kinds, free, reach, hearths, hearthFor, enter, leave, threat, alarm, explore, ways, takeWay, toil, cancel, loot, inside, denOf, canDescend, descend, ascend, delve, won, hoard, canAskHosts, askHosts, learnFire, haven, options, roadBlock, setOut, onHold, walkOn, left, total, settle, news, openGate, answer, canGo, goOn, fall, store, fetch, SLOTS, workOf, slotOf, newGround, newGlade, groundText, groundOf, grounds, held, kept, canWork, spans, work, canHunt, hunts, collect};
 }
 if (typeof module === "object") module.exports = {makePath};

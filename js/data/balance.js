@@ -3,7 +3,8 @@
 const BALANCE = {
   hero:{hp:90, hpPerLevel:10, mp:45, mpPerLevel:5, atk:3, atkPerLevel:1, crit:.08, critMul:1.8, flee:.45},
   xp:{base:25, perLevel:15, perLevel2:5, perFrontier:.1, restBonus:.05},
-  bag:20, chest:60,
+  bag:20, res:12, chest:60, /* cells for things, for resources, in the chest */
+  pouch:{places:4, start:["hp_potion", "mp_potion", null, null]}, /* potions at hand in a fight: one kind on a place, any number of it */
   path:{
     find:.05,                 /* chance of the way onward for one finished exploration: never grows, never guaranteed */
     hearthEvery:10, notes:40, fallGold:.2,
@@ -16,7 +17,7 @@ const BALANCE = {
   },
   /* a hunting glade: how many attempts it bears (its own, whoever hunts), real milliseconds of one, the chance of a catch,
      and the lengths on offer besides "until it is empty" (in attempts: a quarter of an hour, one, three, six hours) */
-  hunt:{tries:12, step:300000, luck:.6, picks:[3, 12, 36, 72], gives:"raw_meat"},
+  hunt:{tries:12, scare:2 /* attempts a fight nearby costs */, step:300000, luck:.6, picks:[3, 12, 36, 72], gives:"raw_meat"},
   /* every other peaceful work is told by the same words; luck 1 = a whole attempt always brings its piece */
   herbs:{tries:6, step:300000, luck:1, picks:[3], gives:"herbs"},
   brew:{id:"herbs", n:3, mana:10}, /* drunk at once by any fire: so many bundles for up to so much mana */

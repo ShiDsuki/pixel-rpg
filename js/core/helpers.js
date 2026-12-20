@@ -20,7 +20,7 @@ document.querySelector(".gold img.coin")?.setAttribute("src", COIN_PX);
 const itemIcon = it => it.px ? `<img class="ic px" src="${it.px}" alt="" aria-hidden="true">` : icon(it.icon);
 /* names of skills in the log and the chat. The world marks them itself (<span data-skill>), names in quotes are found here;
    in the chat a name also counts without quotes when it is written as in the game, with a capital letter. The text is already escaped */
-const SKILL_FORMS = {"отвода":"deflect", "отводом":"deflect", "кромкой щита":"rim", "финта":"feint", "полумечом":"halfsword", "подреза":"slash", "отскока":"stepback", "отскоком":"stepback"};
+const SKILL_FORMS = {"парирования":"deflect", "парированием":"deflect", "ударом кромкой щита":"rim", "отвод":"deflect", "кромка щита":"rim", "в щель":"gap", "на слух":"listen", "ответный шаг":"riposte", "лёгкий шаг":"shadow", /* the second half are names of before: old logs still hold them */ "отвода":"deflect", "отводом":"deflect", "кромкой щита":"rim", "финта":"feint", "полумечом":"halfsword", "подреза":"slash", "отскока":"stepback", "отскоком":"stepback"};
 const skillRefs = (() => {
   let byName, quoted, plain; const link = (id, txt) => `<span class="skill-ref" role="button" tabindex="0" data-skill="${id}">${txt}</span>`;
   return (html, skills, chat) => {

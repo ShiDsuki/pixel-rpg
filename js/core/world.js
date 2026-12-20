@@ -14,10 +14,10 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
 
   /* --- telling --- */
   const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
-  const N = (v, k = "hurt") => `<b class="n n-${k}">${v}</b>`, IREF = id => `<span class="item-ref">${ITEMS[id].name}</span>`, SREF = (id, txt) => `<span data-skill="${id}">${txt || X.SKILLS[id].name}</span>`, /* a press on it opens the description */ g = (e, m, f) => e.f ? f : m;
+  const N = (v, k = "hurt") => `<b class="n n-${k}">${v}</b>`, IREF = id => `<span class="item-ref">${ITEMS[id].name}</span>`, SREF = (id, txt) => `<span data-skill="${id}">${txt || X.SKILLS[id].name}</span>`, /* a press on it opens the description */ g = (e, m, f) => e.f === 2 ? f.replace(/а$/, "о") : e.f ? f : m;
   const fx = (...a) => { out.push(a); }, snd = k => fx("snd", k), haptic = k => fx("haptic", k), pop = (...a) => fx("pop", ...a);
   function say(t, h, extra){ const m = {t, h, at:Math.round(when && when < now ? when : now), ...(extra || {})}; (t === "chat" ? s.chat : s.log).push(m); fx("say", m); }
-  const SHOWN = ["hp", "mp", "gold", "mode", "enemy", "fight", "defending", "inv", "loc", "place", "act", "ask", "haven", "sleeping", "restHours", "night", "time", "clock", "weather"];
+  const SHOWN = ["hp", "mp", "gold", "mode", "enemy", "fight", "defending", "inv", "pouch", "loc", "place", "act", "ask", "haven", "sleeping", "restHours", "night", "time", "clock", "weather"];
   const beat = ms => fx("beat", JSON.parse(JSON.stringify(Object.fromEntries(SHOWN.map(k => [k, s[k] ?? null])))), ms);
 
   /* --- the calendar, the weather, prices: also asked by the screen, so the hero is an argument --- */
@@ -132,7 +132,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
 
   /* --- quests: posted on the board in the camp, rewarded on return --- */
   const KILL_TXT = ["Караванщики боятся ходить, пока они там бродят. Где встретите — неважно.", "Вдова мельника платит за каждого.", "Смотритель просит проредить их: к огню стали подходить слишком близко."];
-  const EXP_TXT = ["Человек с картами у костра просит осмотреться получше: %n раз, место «%L», рубеж любой.", "Пропал пастух. Поищите следы: %n раз, место «%L», рубеж любой.", "Травница просит приметить, где что растёт: %n раз, место «%L», рубеж любой."];
+  const EXP_TXT = ["Человек с картами у костра просит осмотреться получше: %n раз, место «%L», верста любая.", "Пропал пастух. Поищите следы: %n раз, место «%L», верста любая.", "Травница просит приметить, где что растёт: %n раз, место «%L», верста любая."];
   function makeQuest(){
     const kind = d.pick(P.kinds(P.reach(s))), L = PLACES[kind], k = R.growth(P.reach(s));
     if (d.chance(.6)) {
@@ -140,7 +140,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       return {id:s.qid++, type:"kill", key, loc:kind, n, have:0, gold:Math.round((n * b.gold[1] + 16) * k), xp:Math.round(n * b.xp * .8 * k), title:`${b.name} ×${n}`, desc:d.pick(KILL_TXT)};
     }
     const n = d.rnd(4, 6);
-    return {id:s.qid++, type:"explore", loc:kind, n, have:0, gold:Math.round((14 + n * 5) * k), xp:Math.round(n * 6 * k), title:`Разведка: ${L.name.toLowerCase()}`, desc:d.pick(EXP_TXT).replace("%n", n).replace("%L", L.name)};
+    return {id:s.qid++, type:"explore", loc:kind, n, have:0, gold:Math.round((14 + n * 5) * k), xp:Math.round(n * 6 * k), title:`Осмотреть место: ${L.name.toLowerCase()}`, desc:d.pick(EXP_TXT).replace("%n", n).replace("%L", L.name)};
   }
   function refreshOffers(){
     const taken = s.quests.map(q => q.title); s.offers = [];
@@ -182,7 +182,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   const BLOW = {sword:"Вы рубите мечом", dagger:"Вы бьёте кинжалом", axe:"Вы обрушиваете секиру", great:"Вы бьёте двуручным мечом с плеча", bow:"Стрела находит цель"};
   const TECH_BLOW = {
     feint:`${SREF("feint")}: вы показываете удар с одной стороны и бьёте с другой`, rim:`Вы бьёте ${SREF("rim", "кромкой щита")}`, halfsword:`${SREF("halfsword")}: короткий точный удар в сочленение`, slash:`${SREF("slash")}: кинжал чертит по ноге врага`,
-    rend:`${SREF("rend")}: вы режете с оттягом`, gap:`${SREF("gap")}: короткий укол`, aim:`${SREF("aim")}: вы задерживаете дыхание и спускаете тетиву`, legshot:`${SREF("legshot")} находит цель`, counter:"И тут же отвечаете",
+    rend:`${SREF("rend")}: вы режете с оттягом`, gap:`${SREF("gap")}: короткий точный выпад`, aim:`${SREF("aim")}: вы задерживаете дыхание и спускаете тетиву`, legshot:`${SREF("legshot")} находит цель`, counter:"И тут же отвечаете",
   };
   function tellStrike(v, e){
     const lead = TECH_BLOW[v.tech] || (v.bow && v.far ? "Вы стреляете издали" : BLOW[s.equip.weapon && ITEMS[s.equip.weapon].vis] || "Вы бьёте кулаком");
@@ -227,7 +227,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     foeGuard:(v, e) => say("lore", `${e.name} закрывается и выжидает.`),
     close:(v, e) => say("warn", `${e.name} подходит вплотную.`),
     foeWait:(v, e) => say("lore", `${e.name} топчется рядом, выбирая момент.`),
-    parry:(v, e) => { say("deal", `${e.name} ${v.verb}, но клинок отводит удар в сторону.`); pop("hero", "Отвод", "deal", true); snd("block"); },
+    parry:(v, e) => { say("deal", `${e.name} ${v.verb}, но клинок отводит удар в сторону.`); pop("hero", "Парирование", "deal", true); snd("block"); },
     block:(v, e) => { say("deal", `${e.name} ${v.verb}, но щит принимает удар целиком!`); pop("hero", "Блок", "deal", true); haptic("hit"); snd("block"); },
     guard:(v, e) => { snd("block"); say("hurt", `${v.shield ? "Щит" : "Защита"} смягчает удар: ${e.name} ${v.verb} — ${N(v.dmg)} урона.${v.soft ? " Рана сбила врагу рывок." : ""}`); showHurt(v.dmg); },
     hit:(v, e) => { say("hurt", `${v.through ? SREF("deflect") + " не удержал. " : ""}${{heavy:"Тяжёлый удар! ", rush:"Рывок! ", shot:"Выстрел! "}[v.plan] || ""}${e.name} ${v.verb} — ${N(v.dmg)} урона!${v.soft ? " Рана сбила врагу рывок." : ""}`); showHurt(v.dmg); },
@@ -240,7 +240,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   function fight(what, self){
     if (s.fight && s.fight.raid) s.fight.self = !!self;
     const e = s.enemy, was = s.mode === "combat" && e ? X.before(s) : null, ev = X.move(s, what, d); if (!ev) return false;
-    tellAll(ev, e); if (s.mode === "combat") foeAnswer(ev); if (was && !self) X.taught(s, what, was, ev); if (s.mode === "explore") tellNight(`Удалось уйти. Стоянка свёрнута${s.place && s.place.found ? ", найденный путь сохранён" : ""}.`); return true;
+    tellAll(ev, e); if (s.mode === "combat") foeAnswer(ev); if (was && !self) X.taught(s, what, was, ev); if (s.mode === "explore") tellNight(`Удалось уйти. Стоянка свёрнута${s.place && s.place.found ? ", найденный путь сохранён" : ""}.`); if (ev.some(x => x.t === "fled")) tellScare(); return true;
   }
   /* --- an attack on the sleeping camp ---
      s.night = {start, hp, mp, style, potions} while the hero sleeps; and once somebody has come: {at, hrs, hp1, mp1, bag, foe, auto, next, mine, own}.
@@ -280,10 +280,10 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     const left = supplies(), used = Object.keys(n.bag).filter(id => n.bag[id] > (left[id] || 0)).map(id => `${low(ITEMS[id].name)} ×${n.bag[id] - (left[id] || 0)}`);
     say("sys", "Нападение на привал");
     const potions = X.POTION in n.bag ? n.bag[X.POTION] - (left[X.POTION] || 0) : 0, drunk = n.drunk || 0, rest = used.filter(x => !x.startsWith(low(ITEMS[X.POTION].name)));
-    const turns = k => { const a = k % 100, b = k % 10; return `${k} ${a > 10 && a < 20 ? "ходов" : b === 1 ? "ход" : b > 1 && b < 5 ? "хода" : "ходов"}`; };
+    const turns = R.turns;
     say("lore", `К костру вышел враг: ${low(n.foe || "незнакомец")}. Вы спали ${n.hrs} ч и восстановили ${N(n.hp1 - n.hp, "heal")} здоровья${n.mp1 > n.mp ? ` и ${N(n.mp1 - n.mp, "mana")} маны` : ""}.`);
-    say("lore", [n.style ? WATCH[n.style].name : "Осторожно", n.own || n.mine ? [n.own && turns(n.own) + " самообороны", n.mine && turns(n.mine).replace(" ", n.mine % 10 === 1 && n.mine % 100 !== 11 ? " ваш " : " ваших ")].filter(Boolean).join(", ") : "ответить никто не успел", n.mana && `самооборона потратила ${n.mana} маны`].filter(Boolean).join(" · ") + ".");
-    say("lore", `${n.potions ? `Самооборона выпила зелий: ${drunk} из ${n.potions}.` : "Самооборона предметов не тратила."}${potions > drunk ? ` Вы выпили сами: ${potions - drunk}.` : ""}${rest.length ? ` Вы потратили: ${rest.join(", ")}.` : ""} ${end}`);
+    say("lore", [n.style ? WATCH[n.style].name : "Осторожно", n.own || n.mine ? [n.own && turns(n.own) + " героя", n.mine && turns(n.mine).replace(" ", n.mine % 10 === 1 && n.mine % 100 !== 11 ? " ваш " : " ваших ")].filter(Boolean).join(", ") : "ответить никто не успел", n.mana && `герой потратил ${n.mana} маны`].filter(Boolean).join(" · ") + ".");
+    say("lore", `${n.potions ? `Герой сам выпил зелий: ${drunk} из ${n.potions}.` : "Сам герой предметов не тратил."}${potions > drunk ? ` Вы выпили сами: ${potions - drunk}.` : ""}${rest.length ? ` Вы потратили: ${rest.join(", ")}.` : ""} ${end}`);
   }
   const low = t => t[0].toLowerCase() + t.slice(1);
   /* the hero has moved: the enemy falls or answers. Both halves of the round are settled in one command */
@@ -307,6 +307,11 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     gainXp(xp); tellLearned(learned);
     const sign = ENEMIES[e.key].sign; if (sign && !s.signs[sign[0]]) { s.signs[sign[0]] = 1; say("loot", sign[1]); }
     const r = P.won(s, e.errand, d); if (r) { if (r.done) tellDone(r.done); if (r.hoard) tellHoard(r.hoard); }
+    tellScare();
+  }
+  function tellScare(){
+    const r = P.scare(s); if (!r) return;
+    say("warn", r.left ? `Шум боя распугал часть дичи. На поляне осталось: ${tryWord(r.left)}.` : "Шум боя распугал всю дичь. Поляна опустела.");
   }
   const tellDone = ([title, text]) => { say("title", title, {icon:"chest", mood:"good"}); say("lore", text); snd("door"); haptic("good"); };
   function tellHoard(h){
@@ -366,11 +371,11 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
   }
   function tellEnter(r){
     const L = loc(); s.sinceCamp = 3; s.slept = false; s.defending = false; s.fight = null;
-    say("sys", `${L.name} · рубеж ${r.frontier}`);
-    if (r.first) say("title", r.frontier === 1 ? "Первый рубеж" : `Новый рубеж: ${r.frontier}`, {icon:"torch", mood:"good"});
+    say("sys", `${L.name} · верста ${r.frontier}`);
+    if (r.first) say("title", r.frontier === 1 ? "Первая верста" : `Открыта новая верста: ${r.frontier}`, {icon:"torch", mood:"good"});
     say("lore", d.pick(winter(s) && L.winterEnter || L.enter));
     if (r.fire) say("lore", "Уголёк в фонаре теплеет: где-то рядом горит или когда-то горел старый очаг.");
-    if (r.lit) { say("title", "Путевой очаг разгорается", {icon:"fire", mood:"good"}); say("heal", `Уголёк в фонаре вспыхивает, и старый очаг у дороги отвечает ему. Теперь фонарь приведёт вас сюда, к рубежам ${r.lit}–${r.lit + B.path.hearthEvery - 1}.`); }
+    if (r.lit) { say("title", "Путевой очаг разгорается", {icon:"fire", mood:"good"}); say("heal", `Уголёк в фонаре вспыхивает, и старый очаг у дороги отвечает ему. Теперь фонарь приведёт вас сюда, к вёрстам ${r.lit}–${r.lit + B.path.hearthEvery - 1}.`); }
     s.clock += 2; if (s.clock >= 6) advanceTime();
     if (!wxTable(s)[s.weather] || d.chance(.5)) rollWeather();
     if (r.first) haptic("good");
@@ -404,9 +409,9 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     const G = PLACES[s.place.kind].gate; if (!s.place.open && !G.threat) say("warn", G.shut);
     snd("level"); haptic("good"); tellLearned(X.practice(s, "way"));
   }
-  function tellDown(){ const L = loc(); snd("door"); say("sys", `${L.name} · рубеж ${s.place.frontier}`); say("lore", L.enter); }
+  function tellDown(){ const L = loc(); snd("door"); say("sys", `${L.name} · верста ${s.place.frontier}`); say("lore", L.enter); }
   function tellAsk(){ const q = s.ask && ASKS[s.ask.id]; if (!q) return; say("title", q.title, {icon:"chat"}); say("lore", q.text); }
-  const RUMORS = ["Хозяин вытирает кружку: «На дороге опять видели дезертиров. Идут молча, глядят в землю».", "Паромщик рассказывает, что стрелок на насыпи страшен, пока до него сто шагов.", "Говорят, на старых мельницах и в монастырях ещё держат огонь из первого лагеря. Фонарь его узнаёт.", "Старик у очага бормочет, что на десятом рубеже очаг загорается сам, стоит подойти с угольком.", "Девушка с лютней поёт про деревню, где каждый вечер запирают ворота, а зачем, уже не помнят.", "Караванщик клянётся, что один странник нашёл путь с первого шага, а другой искал его три дня.", "Кто-то за дальним столом говорит: вперёд дорогу не покажет никто. Назад — любой огонь."];
+  const RUMORS = ["Хозяин вытирает кружку: «На дороге опять видели дезертиров. Идут молча, глядят в землю».", "Паромщик рассказывает, что стрелок на насыпи страшен, пока до него сто шагов.", "Говорят, на старых мельницах и в монастырях ещё держат огонь из первого лагеря. Фонарь его узнаёт.", "Старик у очага бормочет, что на десятой версте очаг загорается сам, стоит подойти с угольком.", "Девушка с лютней поёт про деревню, где каждый вечер запирают ворота, а зачем, уже не помнят.", "Караванщик клянётся, что один странник нашёл путь с первого шага, а другой искал его три дня.", "Кто-то за дальним столом говорит: вперёд дорогу не покажет никто. Назад — любой огонь."];
   const CAMP_LINES = ["Вы ставите палатку, собираете хворост и высекаете искру. Огонь занимается не сразу, но занимается.", "Вы растягиваете палатку между двух деревьев и разводите маленький костёр.", "Палатка, котелок, кусок чёрствого хлеба и огонь. Больше и не надо."];
   const REFLECT = ["Вы смотрите в огонь и пытаетесь вспомнить, откуда вышли. Помните только дорогу.", "Меч лежит рядом. Кем вы были до того, как взяли его в руки?", "Искры уходят в небо и гаснут. Вы считаете их, пока не сбиваетесь.", "Где-то ухает сова. Вы понимаете, что впервые за долгое время никуда не спешите.", "Вы чините ремень сумки и думаете о тех, кто шёл этой тропой до вас.", "В огне трещит сырая ветка. Вы ловите себя на том, что улыбаетесь."];
 
@@ -434,7 +439,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
 
   /* --- gear --- */
   /* another grip brings its own first technique */
-  function tellGrip(was){ const k = X.kit(s), id = X.firstOf(s); if (k !== was && id) say("lore", `${KITS[k]}: первым приёмом становится «${TECH[id].name}».`); }
+  function tellGrip(was){ const k = X.kit(s), id = X.firstOf(s); if (k !== was && id) say("lore", `${KITS[k]}: первым умением становится «${TECH[id].name}».`); }
   /* a note about a kind of weapon, once in the life of a hero, when he first takes it up */
   function tellNote(){
     const k = X.kit(s), n = own(NOTES, k) && NOTES[k]; if (!n || s.tips === false || (s.noted = s.noted || {})[k]) return;
@@ -476,7 +481,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       const it = own(ITEMS, c.id) && ITEMS[c.id]; if (!it || !it.use || !R.count(s, c.id) || s.mode === "dead" || s.sleeping || (raid(s) || {}).auto) return false;
       if (it.use === "learn") {
         if (s.spells.includes(it.spell)) { say("lore", `Вы уже знаете «${SPELLS[it.spell].name}». Свиток бесполезен.`); return true; }
-        R.takeItem(s, c.id); s.spells.push(it.spell); snd("ice"); say("magic", `Руны вспыхивают и гаснут. Вы выучили заклинание «${SPELLS[it.spell].name}». Поставить его на боевое место можно у огня, в «Подготовке».`); haptic("good"); return true;
+        R.takeItem(s, c.id); s.spells.push(it.spell); snd("ice"); say("magic", `Руны вспыхивают и гаснут. Вы выучили заклинание «${SPELLS[it.spell].name}». Подготовить его к бою можно у огня, в «Подготовке».`); haptic("good"); return true;
       }
       if (s.mode === "combat") return manual("drink:" + c.id);
       tellDrink(c.id, R.drink(s, c.id).n); return true;
@@ -518,7 +523,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     revive(){
       if (s.mode !== "dead") return false;
       const left = P.held(s).map(([id, n, g]) => [id, n, P.groundText(g, s.place.kind).lost]), lost = P.fall(s); s.mode = "explore"; s.inn = false; s.sleeping = 0; s.night = null; s.weather = "overcast"; s.hp = Math.round(R.maxHp(s) * .5); s.mp = Math.round(R.maxMp(s) * .5);
-      say("sys", loc().name); snd("heal"); say("heal", `Вас нашли по свету фонаря и донесли до главного огня. Рекорд и вещи при вас, а кошелёк стал легче: ${N("−" + lost, "gold")} золота.`);
+      say("sys", loc().name); snd("heal"); say("heal", `Вас нашли по свету фонаря и донесли до главного огня. Вещи и открытые вёрсты при вас, а кошелёк стал легче: ${N("−" + lost, "gold")} золота.`);
       for (const [id, n, where] of left) say("warn", `${where} осталось: ${IREF(id)} ×${n}.`);
       advanceTime(0); claimQuests(); refreshOffers(); return true;
     },
@@ -542,7 +547,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     /* raw into ready by any fire, one for one */
     cook(c){
       const it = own(ITEMS, c.id) && ITEMS[c.id], have = it ? R.count(s, c.id) : 0; if (!it || !it.cook || !byFire(s) || !Number.isInteger(c.n) || c.n < 1 || c.n > have) return false;
-      if (c.n < have && !R.count(s, it.cook) && s.inv.length >= B.bag) { say("warn", "Сумка полна. Пожарьте всё сразу или освободите место."); return true; }
+      if (!R.room(s, it.cook, c.n)) { say("warn", "Сумка полна. Освободите место для готового мяса."); return true; }
       for (let i = 0; i < c.n; i++) R.takeItem(s, c.id); R.addItem(s, it.cook, c.n); snd("fire"); say("loot", `Мясо шипит над углями. Готово: ${IREF(it.cook)} ×${c.n}.`); haptic("good"); return true;
     },
     /* herbs into mana, drunk on the spot: nothing to drink for means nothing spent */
@@ -559,7 +564,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
     answer(c){
       const r = typeof c.opt === "string" && P.answer(s, c.opt, d); if (!r) return false;
       if (r.say) say("lore", r.say); if (s.ask) tellAsk();
-      if (r.id.startsWith("welcome") && s.lantern) { say("title", "Вы получили фонарь", {icon:"torch", mood:"good"}); say("lore", "Нажмите «Выйти в путь», чтобы отправиться на первый рубеж. Фонарь всегда под рукой: его кнопка внизу, рядом с дневником. В сумке лежит щит. Наденьте его в разделе «Герой», если хотите драться осторожнее: у щита свои приёмы."); haptic("good"); }
+      if (r.id.startsWith("welcome") && s.lantern) { say("title", "Вы получили фонарь", {icon:"torch", mood:"good"}); say("lore", "Нажмите «Выйти в путь», чтобы отправиться на первую версту. Фонарь всегда под рукой: его кнопка внизу, рядом с дневником. В сумке лежит щит. Наденьте его в разделе «Герой», если хотите драться осторожнее: у щита свои приёмы."); haptic("good"); }
       if (r.cost) { snd("gold"); say("loot", `Золото: ${N("−" + r.cost, "gold")}.${r.bought ? ` В сумке: ${IREF(r.bought)}.` : ""}`); }
       if (r.coins) { s.gold += r.coins; s.stats.gold += r.coins; snd("gold"); say("loot", `Золото ${N("+" + r.coins, "gold")}.`); }
       if (r.sign) say("loot", `Памятка в дневнике: ${SIGNS[r.sign].name.toLowerCase()}.`);
@@ -583,7 +588,13 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       if (!canDress() || !own(s.equip, c.slot) || !s.equip[c.slot]) return false;
       const was = X.kit(s), id = R.unequip(s, c.slot); if (id) say("deal", `Вы снимаете ${IREF(id)}.`); else say("warn", "Сумка полна — снять не получится."); tellGrip(was); if (id && armed(c.slot)) tellNote(); return true;
     },
-    drop(c){ const x = inBag(c); if (!x || s.mode === "combat" || s.mode === "dead") return false; s.inv.splice(c.i, 1); say("lore", `Вы оставляете ${IREF(x.id)}${x.n > 1 ? ` (${x.n} шт.)` : ""} на земле.`); return true; },
+    /* the potions at hand: which one lies on which place. Looking for another one in the middle of a fight is too late */
+    pouch(c){
+      if (s.mode === "combat" || s.mode === "dead" || c.id != null && !own(ITEMS, c.id)) return false;
+      const ok = R.setPouch(s, c.i, c.id ?? null); if (ok === null) say("warn", "Сумка полна: зелья из подсумка некуда переложить."); else if (ok) snd("click"); return ok !== false;
+    },
+    sort(){ if (s.mode === "combat" || s.mode === "dead" || !R.sort(s)) return false; snd("click"); return true; },
+    drop(c){ const x = inBag(c); if (!x || s.mode === "combat" || s.mode === "dead") return false; const n = R.loose(s, x); if (!n) return false; s.inv.splice(c.i, 1); /* what is in the pouch is not thrown away by a slip */ say("lore", `Вы оставляете ${IREF(x.id)}${n > 1 ? ` (${n} шт.)` : ""} на земле.`); return true; },
     sell(c){
       if (!shopAt(s) || !inBag(c)) return false; const p = sellPrice(s, c.id), x = s.inv[c.i]; if (--x.n <= 0) s.inv.splice(c.i, 1); s.gold += p; snd("gold");
       say("loot", `Вы продаёте ${IREF(c.id)} за ${N(p, "gold")} золота.`); tellLearned(X.practice(s, "sale")); return true;
@@ -608,7 +619,7 @@ function makeWorld({R, X, P, ITEMS, SPELLS, ENEMIES, WEATHER, PLACES, ASKS, DENS
       if (!byFire(s) || ![0, 1, 2].includes(c.i) || !s.sets[c.i]) return false; const was = X.kit(s), set = s.sets[c.i], gone = X.wear(s, set, !!loc().main);
       if (!gone) say("warn", "Снятым вещам не хватает места в сумке."); else say("deal", `Вы готовитесь: «${esc(set.name)}».${gone.length ? ` Не нашлось: ${gone.map(id => ITEMS[id].name.toLowerCase()).join(", ")}.` : ""}`);
       /* the set brings its own way to defend the camp; a set put on only in part never allows spending */
-      if (gone) { const w = X.watchOf(set); s.watch = {style:w.style, potions:gone.length ? 0 : w.potions}; if (gone.length && w.potions) say("warn", "Комплект надет не полностью, поэтому самооборона зелья не тратит. Разрешить их можно перед сном."); }
+      if (gone) { const w = X.watchOf(set); s.watch = {style:w.style, potions:gone.length ? 0 : w.potions}; if (gone.length && w.potions) say("warn", "Комплект надет не полностью, поэтому во сне герой зелья не тратит. Разрешить их можно перед сном."); }
       if (gone && X.kit(s) !== was) tellNote(); return true;
     },
     nameSet(c){ const t = typeof c.name === "string" && c.name.replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202f]/g, "").trim().slice(0, 24); if (!t || ![0, 1, 2].includes(c.i) || !s.sets[c.i]) return false; s.sets[c.i].name = t; return true; },

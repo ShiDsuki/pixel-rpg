@@ -82,8 +82,8 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
   /* why a passive skill cannot work with what is in the hands and prepared ("" = it can) */
   function idle(s, id){
     const has1 = ids => prepared(s).some(x => ids.includes(x) && !lacks(s, x));
-    if (id === "press" && !has1(["rim", "legshot"])) return "Нет приёма, который срывает атаки: нужна «Кромка щита» или «Стрела в ногу»";
-    if (id === "scent" && !has1(["slash", "rend"])) return "Нет приёма, который наносит рану: нужен «Подрез» или «Рваная рана»";
+    if (id === "press" && !has1(["rim", "legshot"])) return "Нет умения, которое срывает атаки: нужен «Удар кромкой щита» или «Стрела в ногу»";
+    if (id === "scent" && !has1(["slash", "rend"])) return "Нет умения, которое наносит рану: нужен «Подрез» или «Рваная рана»";
     if (id === "eye" && cls(s) !== "bow") return "Нужен лук";
     if (id === "shadow" && s.equip.shield) return "Мешает щит";
     return "";
@@ -98,7 +98,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
     if (!knows(s, id)) return "Не изучено";
     const l = lacks(s, id); if (l) return l;
     if (!f) return "";
-    if (f.cd[id] > 0) return "Будет готово через " + f.cd[id] + " х.";
+    if (f.cd[id] > 0) return "Будет готово через " + R.turns(f.cd[id]);
     if (t.spell && s.mp < SPELLS[id].cost) return "Мало маны";
     if ((id === "heal" || id === "bandage") && s.hp >= R.maxHp(s)) return "Здоровье полное";
     if (id === "bandage") return f.used.bandage ? "Уже перевязались" : !R.count(s, "bandage") ? "Нет бинтов" : "";
@@ -112,7 +112,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
   function hint(s, id){
     const e = s.enemy; if (!e) return null;
     switch (id) {
-      case "deflect": return e.frozen ? ["Враг не ударит", false] : e.plan === "hit" ? ["Отведёт этот удар", true] : /heavy|rush|shot/.test(e.plan) ? ["Такой удар пробьёт отвод", false] : ["Враг не бьёт в этот ход", false];
+      case "deflect": return e.frozen ? ["Враг не ударит", false] : e.plan === "hit" ? ["Парирует этот удар", true] : /heavy|rush|shot/.test(e.plan) ? ["Такой удар пробьёт парирование", false] : ["Враг не бьёт в этот ход", false];
       case "feint": return !e.frozen && e.plan === "guard" ? ["Финт обойдёт защиту", true] : s.fight.parried && T.feint.after ? ["Финт усилен на этот ход", true] : ["Враг не закрыт, удар слабее обычного", false];
       case "rim": return stops(e, id) ? [e.plan === "heavy" ? "Сорвёт замах" : e.far ? "Встретит врага у щита" : "Сорвёт рывок", true] : ["Срывать нечего", false];
       case "bulwark": return strikes(e) ? ["Примет этот удар", true] : ["Враг не бьёт в этот ход", false];
@@ -120,7 +120,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
       case "windup": return !e.frozen && /heavy|rush|shot/.test(e.plan) ? ["Враг собьёт замах", false] : ["Можно успеть", true];
       case "slash": if (T.slash.soft < 1 && free(s) && e.plan === "rush" && !e.frozen && !openWound(s)) return [`Подрез ослабит рывок на ${Math.round((1 - T.slash.soft) * 100)}%`, true]; /* falls through */
       case "rend": return e.bleed ? ["Рана уже кровоточит", false] : null;
-      case "gap": return s.fight.missed ? ["Враг открылся после промаха", true] : s.fight.opened ? ["«В щель» усилен на этот ход", true] : ["Враг не промахивался", false];
+      case "gap": return s.fight.missed ? ["Враг открылся после промаха", true] : s.fight.opened ? ["Укол усилен на этот ход", true] : ["Враг не промахивался", false];
       case "aim": return hidden(s) ? ["Цель скрыта туманом", false] : gusty(s) ? ["Порыв ветра собьёт прицел", false] : e.far ? ["Враг далеко: самое время", true] : ["Враг вплотную, преимущества нет", false];
       case "legshot": return stops(e, id) ? [e.plan === "aim" ? "Собьёт прицел" : "Остановит врага", true] : ["Враг никуда не бежит", false];
       case "stepback": return strikes(e) ? e.plan === "rush" ? ["Рывок догонит", false] : ["Удар не достанет, враг останется далеко", true] : ["Враг не бьёт в этот ход", false];
@@ -182,7 +182,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
       if (ENEMIES[e.key].boss) return null;
       if (d.chance(R.flee(s) + (R.weather(s).flee || 0) + (e.far ? F.fleeFar : 0))) { s.mode = "explore"; s.enemy = null; s.fight = null; s.defending = false; return [{t:"fled", name:e.name}]; }
       ev.push({t:"caught"});
-    } else if (kind === "drink") { const r = ITEMS[id] && ITEMS[id].power ? R.drink(s, id) : null; if (!r) return null; ev.push({t:"drink", id, ...r}); }
+    } else if (kind === "drink") { const r = ITEMS[id] && ITEMS[id].power && R.atHand(s, id) ? R.drink(s, id) : null; if (!r) return null; ev.push({t:"drink", id, ...r}); }
     else if (kind === "tech") {
       if (!prepared(s).includes(id) || block(s, id)) return null;
       const t = T[id]; f.cd[id] = (t.cd || 0) + 1;
@@ -274,9 +274,9 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
     if (/^(rush|aim)$/.test(p) && suits("legshot")) return ["legshot", p === "aim" ? "Сбейте прицел стрелой" : "Остановите его стрелой"];
     if (danger && /^(great|bow)$/.test(c) && !weak) return null; /* both hands are busy, the guard is poor: striking gains more */
     if (danger) return can("bulwark") ? ["bulwark", "Уйдите за щит целиком"] : ["guard", p === "shot" ? "Защита смягчит выстрел" : "Защита смягчит удар"];
-    if (p === "hit" && suits("deflect")) return ["deflect", "«Отвод» отобьёт удар"];
+    if (p === "hit" && suits("deflect")) return ["deflect", "«Парирование» отобьёт удар"];
     if (weak) return null; /* no time to teach attacking */
-    if (suits("gap") && !e.far) return ["gap", "Он открылся: «В щель»!"];
+    if (suits("gap") && !e.far) return ["gap", "Враг открыт: «Укол в щель»"];
     if (suits("feint")) return ["feint", p === "guard" ? "«Финт» обойдёт защиту" : "Теперь ударьте «Финтом»"];
     if (p === "guard") return suits("halfsword") ? ["halfsword", "«Полумеч» пробьёт защиту"] : null;
     if (suits("aim")) return ["aim", "Удачный миг для выстрела"];
@@ -325,7 +325,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
   const mayRun = (s, o) => o.style === "retreat" && !ENEMIES[s.enemy.key].boss && (o.flee || 0) < B.watch.flee.tries;
   const leaving = (s, o) => mayRun(s, o) && below(s, B.watch.flee.below);
   /* can a hero with this preparation heal himself at all */
-  const healer = (s, o) => prepared(s).includes("heal") && knows(s, "heal") && s.mp >= SPELLS.heal.cost || Math.min(o.potions || 0, B.watch.potions) > (o.drunk || 0) && R.count(s, POTION) > 0;
+  const healer = (s, o) => prepared(s).includes("heal") && knows(s, "heal") && s.mp >= SPELLS.heal.cost || Math.min(o.potions || 0, B.watch.potions) > (o.drunk || 0) && R.atHand(s, POTION) > 0;
   function defend(s, o = {style:"careful"}){
     const e = s.enemy, w = B.watch[o.style], slots = prepared(s).filter(Boolean), can = id => slots.includes(id) && !block(s, id), tech = id => "tech:" + id, p = e.frozen ? "held" : e.plan;
     const pay = id => can(id) && s.mp - SPELLS[id].cost >= w.keep * SPELLS.heal.cost, worst = cost(s, "stay");
@@ -338,7 +338,7 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
       return !o.step && !e.far && /^(hit|heavy)$/.test(p) && can("stepback") ? "tech:stepback" : strikes(e) ? stay : "flee";
     }
     const ill = below(s, w.heal) && !mayRun(s, o), lack = R.maxHp(s) - s.hp, spell = ill && can("heal") ? Math.min(lack, Math.round(spellOf(s, "heal", "low"))) : 0;
-    const drink = ill && Math.min(o.potions || 0, B.watch.potions) > (o.drunk || 0) && R.count(s, POTION) ? Math.min(lack, ITEMS[POTION].power) : 0;
+    const drink = ill && Math.min(o.potions || 0, B.watch.potions) > (o.drunk || 0) && R.atHand(s, POTION) ? Math.min(lack, ITEMS[POTION].power) : 0;
     const stopper = ids => ids.find(id => can(id) && stops(e, id)), freeStop = stopper(["rim", "legshot"]), ice = e.far && !freeStop && pay("ice") && stops(e, "ice");
     /* 3. the next blow may be the last one */
     if (strikes(e) && worst >= s.hp) {
@@ -417,8 +417,8 @@ function makeCombat({R, ITEMS, SPELLS, ENEMIES, TECH, PASS, CALM, WATCH = {}, B}
     }
     /* a piece that stayed on because its replacement is missing must not break the two-hands rule */
     if (s.equip.shield && s.equip.weapon && ITEMS[s.equip.weapon].two) { s.inv.push({id:s.equip.shield, n:1}); delete s.equip.shield; }
-    while (chest && s.inv.length > B.bag && s.chest.length < B.chest) s.chest.push(s.inv.pop());
-    if (s.inv.length > B.bag) { Object.assign(s, was); return null; }
+    while (chest && R.cells(s) > B.bag && s.chest.length < B.chest) s.chest.push(s.inv.pop());
+    if (R.cells(s) > B.bag) { Object.assign(s, was); return null; }
     const ok = a => a.filter(id => knows(s, id));
     Object.assign(s.skills, {first:{...set.first}, others:ok(set.others), pass:ok(set.pass), calm:ok(set.calm)});
     return gone;

@@ -111,7 +111,7 @@ button:focus-visible,summary:focus-visible{outline-offset:-3px;outline:2px solid
 .quick small.good{color:#a2d9b4}
 .quick:disabled,.quick:disabled small{background:#1a1815;border-color:#443c32;color:#b5a997}
 .quick:active{background:#453524}
-.fight-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:var(--nav);gap:5px;border-top:1px solid #584831}
+.fight-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:var(--nav);gap:5px;margin-top:4px;border-top:1px solid #584831}
 .fight-row .btn{min-height:44px;font-size:14px;white-space:normal;box-shadow:none;border:0;background:#1e1a16;gap:4px}
 .fight-row .btn .ic{width:16px;height:16px}
 .fight-row [data-act=flee]{color:#ffac94;background:#301b15}
@@ -304,3 +304,10 @@ summary:before{content:"＋"}details[open] summary:before{content:"−"}.reset{m
 .log .msg.title .at{float:none;flex:none;margin-left:auto}.log .msg.sys .at{float:none;order:3;margin:0}
 /* lengths of a hunt: the whole row is the button, how long it takes is on the right */
 .hunt-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;white-space:normal;min-height:54px;margin:8px 0 0;padding:8px 14px}.hunt-row span{max-width:none;min-width:0;white-space:normal}.hunt-row b{flex:none;color:var(--gold);white-space:nowrap}
+
+/* the pouch and the two parts of the bag */
+.pouch-head{display:flex;align-items:baseline;gap:8px}.pouch-head b{font:normal 18px/1.25 var(--f-display);color:var(--bone)}.pouch-head small{color:var(--ink-dim);font:500 13px/1.2 var(--f-body)}
+.pouch-cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px 0 4px}.pouch-cells .cell{cursor:pointer}.pouch-cells .cell:first-child{outline:1px solid var(--gold);outline-offset:-3px}
+.pouch-cells .plus{color:var(--ink-faint);font:400 22px/1 var(--f-body)}.pouch-cells .cell.out .ic{opacity:.35}
+#pouchBox .note{margin:0 0 8px}
+.bag-tabs{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:5px;margin-bottom:2px}.bag-tabs .btn{min-height:44px;padding:0 4px;font-size:13px}.bag-tabs .btn.on{border-color:var(--gold);color:var(--gold)}

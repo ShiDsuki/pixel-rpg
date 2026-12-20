@@ -11,7 +11,7 @@ const BEAST_LORE = {
   field_straw:"Кто-то поставил его стеречь межу и не сказал, когда хватит. Бьёт по широкой дуге, затем закрывается.",
   tollman:"Собирает пошлину, которую сам и придумал. Печать на грамоте поддельная: монета вместо колоса.",
   reeds:"Бросает дротики с настила, а потом ищет, в кого попал. Ивовые вешки в топи его работа.",
-  barge:"Вышибала, которого выгнали отовсюду, кроме парома. Промахнувшись, долго ловит равновесие.",
+  barge:"Громила, которого выгнали отовсюду, кроме парома. Промахнувшись, долго ловит равновесие.",
   loophole:"Из тех же людей, что стоят с грамотами на тракте. Стреляет сверху, перезаряжает медленно.",
   outpost_orc:"Нанят стеречь вырубку и делает это честно. Топор у него тяжёлый: застряв в земле, выходит не сразу.",
   pit_miner:"Работает в шахте, где давно нет руды. Два удара ровных, третий с оттягом.",
@@ -24,11 +24,11 @@ const BEAST_LORE = {
   engine:"Работа крепостных кузнецов. После двух ударов завод кончается, и ключ проворачивается сам.",
   grave:"Лёг в землю с ключами от сторожки и встал вместе с ними. Ходит одним и тем же кругом.",
   ghoul:"Приходит туда, где пахнет известью. Сразу бросается, отступать не умеет.",
-  keener:"Зовёт по имени тех, кого нет рядом. Перед криком набирает воздух, и тогда её можно перебить.",
+  keener:"Зовёт по имени тех, кого нет рядом. Перед криком набирает воздух, и тогда его можно перебить.",
   bone_scribe:"Дописывает на плитах имена. Пока строка не окончена, она ничего не значит.",
 };
 const BOOK = {tab:"quests", sel:null, showDone:false, confirm:null};
-const BOOK_TABS = [["quests","scroll","Задания","#8a2e24"],["beasts","skull","Бестиарий","#3e5a34"],["map","map","Записи о местах","#2e4a6a"],["skills","swords","Умения","#6a3a5a"],["notes","fire","Записи","#8a6a2a"]];
+const BOOK_TABS = [["quests","scroll","Задания","#8a2e24"],["beasts","skull","Бестиарий","#3e5a34"],["map","map","Записи о местах","#2e4a6a"],["skills","swords","Изученное","#6a3a5a"],["notes","fire","Записи","#8a6a2a"]];
 const bookWide = () => matchMedia("(min-width: 700px)").matches;
 const locName = k => (PLACES[k] || {}).name || "Неизвестное место";
 const habitat = k => { const a = [...Object.values(PLACES), ...Object.values(DENS)].filter(L => L.enemies.includes(k) || L.end && L.end.foe === k || (L.ways || []).some(w => w.foe === k)).map(L => L.name); return a.length ? a : ["в пути"]; };
@@ -162,12 +162,12 @@ function placeRows(p){
 function pageMap(){
   const s = state, p = s.place, list = (p ? [{id:"now", p}] : []).concat((s.notes || []).map((n, i) => ({id:"n" + i, p:n, past:true})));
   if (bookWide() && BOOK.sel == null && list.length) BOOK.sel = list[0].id;
-  const HOW = {onward:"Вы ушли дальше", back:"Вы вернулись на рубеж ниже", home:"Вы вернулись к главному огню", fire:"Вы ушли к знакомому огню", fell:"Вас вынесли отсюда без сил"};
-  const left = `<h2 class="pg-h">Места</h2>${jOrn()}<p class="jsub">${s.record ? `Самый дальний рубеж: ${s.record}` : "Путь ещё не начат"}</p>
-    ${list.map(({id, p, past}) => `<button class="jrow${BOOK.sel === id ? " on" : ""}${past ? " past" : ""}" data-jsel="${id}"><i class="gem ${past ? "g-past" : "g-act"}"></i><span><b>${PLACES[p.kind].name}</b><small>рубеж ${p.frontier}</small></span><em>${past ? "день " + p.day : "здесь"}</em></button>`).join("") || `<p class="jempty">Здесь появятся места, через которые вы пройдёте.</p>`}`;
+  const HOW = {onward:"Вы ушли дальше", back:"Вы вернулись на версту ниже", home:"Вы вернулись к главному огню", fire:"Вы ушли к знакомому огню", fell:"Вас вынесли отсюда без сил"};
+  const left = `<h2 class="pg-h">Места</h2>${jOrn()}<p class="jsub">${s.record ? `Открыто до версты ${s.record}` : "Путь ещё не начат"}</p>
+    ${list.map(({id, p, past}) => `<button class="jrow${BOOK.sel === id ? " on" : ""}${past ? " past" : ""}" data-jsel="${id}"><i class="gem ${past ? "g-past" : "g-act"}"></i><span><b>${PLACES[p.kind].name}</b><small>верста ${p.frontier}</small></span><em>${past ? "день " + p.day : "здесь"}</em></button>`).join("") || `<p class="jempty">Здесь появятся места, через которые вы пройдёте.</p>`}`;
   const sel = list.find(x => x.id === BOOK.sel); if (!sel) return [left, jPlace("map", "Выберите место.")];
   const q = sel.p, L = PLACES[q.kind];
-  return [left, `<div class="jd"><h3>${L.name}</h3><div class="st${sel.past ? "" : " ok"}">Рубеж ${q.frontier} · ${sel.past ? HOW[q.how] || "" : "вы здесь"}</div>${jOrn()}
+  return [left, `<div class="jd"><h3>${L.name}</h3><div class="st${sel.past ? "" : " ok"}">Верста ${q.frontier} · ${sel.past ? HOW[q.how] || "" : "вы здесь"}</div>${jOrn()}
     ${placeRows(q)}
     <p class="jnote">Осмотрено: ${q.tries} ${plural(q.tries, "раз", "раза", "раз")}.${sel.past ? " Это место осталось позади, вернуться именно сюда уже нельзя." : ""}</p>
     <div class="lbl">Обитатели</div>${jOrn(true)}<p class="jtags">${[...new Set(L.enemies)].filter(k => (ENEMIES[k].from || 1) <= q.frontier).map(k => `<span>${s.seen[k] ? ENEMIES[k].name : "???"}</span>`).join("")}</p></div>`];
@@ -176,7 +176,7 @@ function pageMap(){
 /* --- notes: the wanderer's own record --- */
 function pageNotes(){
   const s = state, st = s.stats, pts = ACH.reduce((a, x) => a + (s.ach[x.id] != null ? x.pts : 0), 0);
-  const stats = [["Исследований", st.steps], ["Врагов повержено", st.kills], ["Заданий выполнено", st.quests], ["Ночей у костра", st.camps], ["Подземелий пройдено", st.dens], ["Золота добыто", st.gold], ["Самый дальний рубеж", s.record || "—"]];
+  const stats = [["Исследований", st.steps], ["Врагов повержено", st.kills], ["Заданий выполнено", st.quests], ["Ночей у костра", st.camps], ["Подземелий пройдено", st.dens], ["Золота добыто", st.gold], ["Открыто до версты", s.record || "—"]];
   const left = `<h2 class="pg-h">Записи</h2>${jOrn()}
     <p class="jlead">${esc(s.name)} · уровень ${s.level}<br><span>${icon("moon")}День ${st.days} в пути</span></p>
     <dl class="jstats">${stats.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
